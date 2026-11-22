@@ -117,7 +117,8 @@ has:
 - A `home/<user>/<hostname>.nix` — host-specific overrides that import global + additional features
 
 maltalef's features under `home/maltalef/features/`:
-- `cli/` — zsh, nvim, tmux, git, gpg, ssh, pass, starship, superfile; `optional/claude-swap.nix`
+- `cli/` — zsh, nvim, tmux, git, gpg, ssh, pass, starship, superfile; `optional/claude-swap.nix`, `optional/flota.nix`
+  (the `flota` input's package and `nodejs`, which the flota Claude Code plugin's hooks need)
 - `desktop/common/` — foot, firefox (+ `firefox-tema.nix`), zathura, fonts, mimeapps, xdg; `optional/` (batsignal,
   piper, network, qutebrowser). birdtray, dragon, redshift, rofi and unclutter are X11 leftovers, not imported.
 - `desktop/hyprland/` — Hyprland (with `animaciones.nix`), waybar (+ `vpn.nix`), fuzzel, hyprlock, hypridle,
@@ -161,6 +162,8 @@ leftovers: nothing imports sops-nix. Never put secrets (keys, passwords, keytabs
 - `hyprlock` — follows nixpkgs
 - `firefox-addons` — declarative Firefox extensions
 - `claude-swap` — `git+file` to a local checkout, source only
+- `flota` — private, like `infra`: `git+file` to a local clone, pinned by rev, a flake with its own `packages.flota`
+  (`nixpkgs` follows); bump as its comment in `flake.nix` says
 - `infra` — private, see above
 - Unused: `nixpkgs-unstable` (only in a commented-out overlay), `sops-nix`, `nix-gaming`; `nix-minecraft` only by
   `kim1`.

@@ -9,6 +9,7 @@
     # el navegador por omisión (Firefox sigue, detrás)
     ./features/desktop/common/optional/qutebrowser
     ./features/cli/optional/claude-swap.nix
+    ./features/cli/optional/flota.nix
     ./features/emacs
     ./features/games
 	./features/tex

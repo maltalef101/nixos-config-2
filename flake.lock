@@ -104,6 +104,28 @@
         "type": "github"
       }
     },
+    "flota": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795316204,
+        "narHash": "sha256-moheSBD+ZAVnOR0FzM9mpfwpsa0uAjSaJ2KFhiFhXtM=",
+        "ref": "nix/flake",
+        "rev": "047fbdaf515a2e5b5d13105903bc92d5165d77e4",
+        "revCount": 5114,
+        "type": "git",
+        "url": "file:///home/maltalef/dev/flota"
+      },
+      "original": {
+        "ref": "nix/flake",
+        "rev": "047fbdaf515a2e5b5d13105903bc92d5165d77e4",
+        "type": "git",
+        "url": "file:///home/maltalef/dev/flota"
+      }
+    },
     "git-hooks": {
       "inputs": {
         "flake-compat": [
@@ -500,6 +522,7 @@
       "inputs": {
         "claude-swap": "claude-swap",
         "firefox-addons": "firefox-addons",
+        "flota": "flota",
         "hardware": "hardware",
         "home-manager": "home-manager",
         "hyprlock": "hyprlock",

@@ -51,6 +51,17 @@
 		flake = false;
 	};
 
+	flota = {
+		# El programa de terminal flota, con su flake (packages.flota), de un
+		# repo privado: del clon en ~/dev/flota (git+file, como infra, así este
+		# repo público no nombra el de arriba). Fijado a un rev, nunca a la
+		# rama local. Bumpear: `git -C ~/dev/flota fetch`, cambiar el rev (y
+		# la ref, cuando la rama del flake entre en la principal) y
+		# `nix flake lock`.
+		url = "git+file:///home/maltalef/dev/flota?ref=nix/flake&rev=047fbdaf515a2e5b5d13105903bc92d5165d77e4";
+		inputs.nixpkgs.follows = "nixpkgs";
+	};
+
 	infra = {
 		# El flake privado de infra (nixos/ del repo de infra): los módulos
 		# chaska de NixOS y home-manager, los paquetes de trabajo y su
