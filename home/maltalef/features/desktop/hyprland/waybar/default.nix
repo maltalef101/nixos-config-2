@@ -105,8 +105,12 @@ let
 		# `cal -y`: sin mode-mon-col, waybar apila los 12 meses en una sola
 		# columna (su default real es 1, no el 3 de la man page) y no entra
 		# en la pantalla. En el modo mes no cambia nada.
+		# interval = 1: format-alt muestra los segundos, y el reloj de waybar
+		# refresca cada 60 s si no se dice otra cosa (el intervalo es del
+		# módulo, no de cada formato).
 		clock = {
 			timezone = "America/Argentina/Buenos_Aires";
+			interval = 1;
 			format = "{:%d/%m  %H:%M}";
 			format-alt = "{:%A %d, %B  %H:%M:%S}";
 			tooltip-format = "<tt>{calendar}</tt>";
@@ -279,6 +283,8 @@ in {
 
 				clock = {
 					timezone = "America/Argentina/Buenos_Aires";
+					# los segundos de format-alt, cada segundo (como en las islas)
+					interval = 1;
 					format = "{:%d/%m  %H:%M}";
 					format-alt = "{:%A %d, %B  %H:%M:%S}";
 					actions = {

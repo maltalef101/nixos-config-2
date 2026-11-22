@@ -25,7 +25,7 @@
 #   config.py del paquete con autoconfig.yml al final, el .desktop al envoltorio y el contraste de sus colores.
 # - La waybar de maltalef en pirincho: sin el módulo de red, con el módulo VPN, el volumen y la batería en la isla del
 #   estado, los emojis, las métricas sin ancho fijo (cada isla mide lo que su texto) y con el número pegado al
-#   emoji, la temperatura del k10temp (sensores.temperaturaCpu del host), el calendario en el reloj (el año en 4 filas de 3 meses), y sólo los workspaces ocupados y el activo.
+#   emoji, la temperatura del k10temp (sensores.temperaturaCpu del host), el calendario en el reloj (el año en 4 filas de 3 meses), el reloj cada segundo (también en la barra sin el tema, la de c128), y sólo los workspaces ocupados y el activo.
 # - Qt con cada paleta: una app Qt 6 y una Qt 5 (PyQt, offscreen), con el entorno de la sesión del home, cargan el
 #   plugin de qt6ct/qt5ct y les queda Fusion con la paleta.
 { pkgs, inputs, outputs }:
@@ -184,6 +184,7 @@ let
   barra = pirincho.maltalef.programs.waybar;
   mainbar = barra.settings.mainbar;
   metricas = [ "disk" "memory" "cpu" "temperature" "battery" "wireplumber" ];
+  relojSinTema = outputs.nixosConfigurations.c128.config.home-manager.users.maltalef.programs.waybar.settings.mainbar.clock;
   # «<span font='Noto Color Emoji'>📂</span> {percentage_used}%»: el emoji, un espacio y el número tal cual
   pegado = f: builtins.match "<span font='Noto Color Emoji'>[^<]+</span> [{][a-zA-Z_]+[}](%|°C)" f != null;
   erroresBarra =
@@ -211,6 +212,10 @@ let
     ++ lib.optional (!lib.hasInfix "{calendar}" (mainbar.clock.tooltip-format or "")) "waybar: el reloj no tiene el calendario"
     ++ lib.optional ((mainbar.clock.calendar.mode-mon-col or null) != 3)
       "waybar: el calendario del año no va en 4 filas de 3 meses (mode-mon-col = 3)"
+    # los segundos del reloj (format-alt), cada segundo: en las islas y en la barra sin el tema (la de c128)
+    ++ lib.optional ((mainbar.clock.interval or null) != 1) "waybar: el reloj no refresca cada segundo (interval = 1)"
+    ++ lib.optional ((relojSinTema.interval or null) != 1)
+      "waybar: el reloj de la barra sin el tema (c128) no refresca cada segundo (interval = 1)"
     ++ lib.optional (!lib.hasInfix "@define-color warning #${temaG.colores.aviso};" barra.style
       || !lib.hasInfix "@define-color alert #${temaG.colores.alerta};" barra.style)
       "waybar: aviso y alerta no son los de gruvbox-verde"
