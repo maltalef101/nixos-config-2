@@ -36,6 +36,8 @@ in
   programs.gpg = {
     enable = true;
 	  homedir = "${config.xdg.dataHome}/gnupg";
+    # la validez es la mayor de las dos: la de pgp sale del trustdb y, en
+    # pirincho, de la raíz con trusted-key (optional/pki-raiz.nix)
     settings.trust-model = "tofu+pgp";
 
 	publicKeys = [

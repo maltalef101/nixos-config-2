@@ -10,6 +10,8 @@
     ./features/desktop/common/optional/qutebrowser
     ./features/cli/optional/claude-swap.nix
     ./features/cli/optional/flota.nix
+    # el gpg confía en la raíz de la PKI del trabajo (del input infra)
+    ./features/cli/optional/pki-raiz.nix
     ./features/emacs
     ./features/games
 	./features/tex
