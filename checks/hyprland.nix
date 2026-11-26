@@ -165,15 +165,41 @@ pkgs.testers.runNixOSTest {
     def panel_apagado():
         return machine.succeed("${hyprctl} monitors all -j | jq -r '.[] | select(.name == \"Virtual-1\") | .disabled'").strip()
 
+    # Hyprland aplica las reglas de monitor antes del próximo cuadro, y la VM quieta no dibuja ninguno: una ventana que
+    # se abre y se cierra lo fuerza
+    def regla_monitor(regla):
+        machine.succeed(f"${hyprctl} keyword monitor {regla}")
+        machine.succeed("${hyprctl} dispatch exec 'foot --app-id=cuadro'")
+        machine.wait_until_succeeds("${hyprctl} clients | grep -q 'class: cuadro'", timeout=60)
+        machine.succeed("${hyprctl} dispatch closewindow class:cuadro")
+        esperar(clientes, [], 10)
+
     with subtest("con el panel apagado y vuelto a prender, el externo reenchufado vuelve a su rango"):
         machine.succeed("${hyprctl} output create headless EXT")
         esperar(workspaces, con_ext, 30)
-        machine.succeed("${hyprctl} keyword monitor Virtual-1,disable")
+        regla_monitor("Virtual-1,disable")
         esperar(panel_apagado, "true", 10)
-        machine.succeed("${hyprctl} keyword monitor Virtual-1,preferred,auto,1")
+        regla_monitor("Virtual-1,preferred,auto,1")
+        esperar(panel_apagado, "false", 10)
         esperar(workspaces, con_ext, 30)
         machine.succeed("${hyprctl} output remove EXT")
         esperar(workspaces, solo, 10)
+        machine.succeed("${hyprctl} output create headless EXT")
+        esperar(workspaces, con_ext, 30)
+        machine.succeed("${hyprctl} output remove EXT")
+        esperar(workspaces, solo, 10)
+
+    # Sin ninguna salida, Hyprland pone el monitor FALLBACK. Si el plugin lo mapea, toma la prioridad 0 y el panel que
+    # vuelve queda corrido un rango (con el 11-20, o el 21-30 si el externo volvió antes).
+    with subtest("con el panel apagado y el externo desenchufado, el panel vuelve con su rango"):
+        machine.succeed("${hyprctl} output create headless EXT")
+        esperar(workspaces, con_ext, 30)
+        regla_monitor("Virtual-1,disable")
+        esperar(panel_apagado, "true", 10)
+        machine.succeed("${hyprctl} output remove EXT")
+        regla_monitor("Virtual-1,preferred,auto,1")
+        esperar(panel_apagado, "false", 10)
+        esperar(workspaces, solo, 30)
         machine.succeed("${hyprctl} output create headless EXT")
         esperar(workspaces, con_ext, 30)
         machine.succeed("${hyprctl} output remove EXT")
