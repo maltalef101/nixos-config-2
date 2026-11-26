@@ -3,7 +3,9 @@
 # Levanta el mismo Hyprland y el mismo plugin que pirincho (los toma de nixosConfigurations.pirincho, no los
 # reconstruye) sobre virtio-gpu, con el mesa del sistema en /run/opengl-driver: el caso que crasheaba cuando
 # Hyprland salía de un input con otra glibc. Comprueba que arranca sin errores del cargador de mesa, que el
-# plugin split-monitor-workspaces carga y que sus dispatchers son válidos. Y la configuración de maltalef en pirincho:
+# plugin split-monitor-workspaces carga y que sus dispatchers son válidos, y que con monitores headless desenchufados y
+# reenchufados (también con el panel apagado y vuelto a prender, y con dos externos por turno) cada monitor sigue con su
+# rango de workspaces. Y la configuración de maltalef en pirincho:
 # el hyprland.conf pasa --verify-config (curvas, animaciones con su estilo, reglas de capas), y hyprlock bloquea con
 # su hyprlock.conf sin errores de configuración. Con hyprlock arriba y la pantalla apagada (dpms off), una tecla o el mouse
 # la prenden, con los misc:key_press_enables_dpms y mouse_move_enables_dpms de maltalef.
@@ -154,6 +156,39 @@ pkgs.testers.runNixOSTest {
         machine.succeed("${hyprctl} dispatch closewindow class:dos; ${hyprctl} dispatch closewindow class:cinco")
         esperar(clientes, [], 10)
         machine.succeed("${hyprctl} output remove EXT")
+        esperar(workspaces, solo, 10)
+
+    # El plugin le da a cada monitor una prioridad (el orden de los rangos) y la borra al desmapearlo. Con size() como
+    # prioridad nueva, después de un borrado dos monitores tomaban la misma y el que se mapeaba último se llevaba los
+    # workspaces del otro: al reenchufar el externo, éste se quedaba con el 1-10 y el panel con el 11 (en su barra, dos
+    # «1» más adelante). El parche del overlay da la menor libre.
+    def panel_apagado():
+        return machine.succeed("${hyprctl} monitors all -j | jq -r '.[] | select(.name == \"Virtual-1\") | .disabled'").strip()
+
+    with subtest("con el panel apagado y vuelto a prender, el externo reenchufado vuelve a su rango"):
+        machine.succeed("${hyprctl} output create headless EXT")
+        esperar(workspaces, con_ext, 30)
+        machine.succeed("${hyprctl} keyword monitor Virtual-1,disable")
+        esperar(panel_apagado, "true", 10)
+        machine.succeed("${hyprctl} keyword monitor Virtual-1,preferred,auto,1")
+        esperar(workspaces, con_ext, 30)
+        machine.succeed("${hyprctl} output remove EXT")
+        esperar(workspaces, solo, 10)
+        machine.succeed("${hyprctl} output create headless EXT")
+        esperar(workspaces, con_ext, 30)
+        machine.succeed("${hyprctl} output remove EXT")
+        esperar(workspaces, solo, 10)
+
+    with subtest("dos externos desenchufados y reenchufados por turno siguen cada uno con su rango"):
+        dos_ext = solo + [[i, "A"] for i in range(11, 21)] + [[i, "B"] for i in range(21, 31)]
+        machine.succeed("${hyprctl} output create headless A")
+        machine.succeed("${hyprctl} output create headless B")
+        esperar(workspaces, sorted(dos_ext), 30)
+        for nombre in ["A", "B"]:
+            machine.succeed(f"${hyprctl} output remove {nombre}")
+            machine.succeed(f"${hyprctl} output create headless {nombre}")
+            esperar(workspaces, sorted(dos_ext), 30)
+        machine.succeed("${hyprctl} output remove A; ${hyprctl} output remove B")
         esperar(workspaces, solo, 10)
 
     # --verify-config mira las curvas, el estilo de cada animación y el efecto de cada layerrule (hyprctl keyword no:

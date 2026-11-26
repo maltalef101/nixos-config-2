@@ -25,7 +25,11 @@
 		# favor de la reescritura en lua (que ya lo trae bien), así que no
 		# hay fix para v0.56 y va parche local. Ver el .patch. El segundo
 		# saltea además las ventanas tragadas (swallow), que si no quedan
-		# como tile invisible en el workspace destino.
+		# como tile invisible en el workspace destino. El tercero le da a
+		# cada monitor la menor prioridad libre (con size(), después de
+		# desenchufar uno, dos monitores tomaban el mismo rango y la barra del
+		# panel mostraba dos workspaces con el mismo número) y no mapea el
+		# monitor FALLBACK.
 		split-monitor-workspaces = final.hyprlandPlugins.mkHyprlandPlugin {
 			pluginName = "split-monitor-workspaces";
 			version = "0.56.0";
@@ -33,6 +37,7 @@
 			patches = [
 				./split-grabroguewindows-skip-specials.patch
 				./split-grabroguewindows-skip-swallowed.patch
+				./split-monitor-priority-libre.patch
 			];
 			nativeBuildInputs = [ final.meson final.ninja ];
 			meta = {

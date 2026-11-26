@@ -1,0 +1,38 @@
+La prioridad de un monitor (el orden de sus rangos: 1-10, 11-20, ...)
+se asigna al mapearlo como size() del mapa de prioridades, y se borra al
+desmapearlo. Después de un borrado, size() repite una prioridad que otro
+monitor todavía tiene: los dos calculan la misma base y el que se mapea
+último se lleva los workspaces del otro. Con el panel apagado y vuelto a
+prender, al reenchufar el externo éste se quedaba con el 1-10 y el panel
+con el 11 (y después con el 11 y el 21-30: dos «1» en su barra); con dos
+externos desenchufados y reenchufados por turno, uno le sacaba el rango
+al otro. Acá va la menor prioridad libre.
+
+Y el monitor FALLBACK (el que Hyprland pone cuando no queda ninguna
+salida) no se mapea: si no, toma la prioridad 0, y el panel y el externo
+que vuelven después quedan corridos un rango (el panel con el 21-30).
+
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -216,9 +216,19 @@
+         return;
+     }
+
+-    // determine monitor priority if not set
++    if (monitor->m_isUnsafeFallback) {
++        Log::logger->log(Log::INFO, "[split-monitor-workspaces] Skipping fallback monitor {}", monitor->m_name);
++        return;
++    }
++
++    // determine monitor priority if not set: the lowest one not in use. size() repeats one still held after an
++    // unmapped monitor's priority was erased, and two monitors with the same priority get the same workspaces
+     if (!g_vMonitorPriorities.contains(monitor->m_name)) {
+-        g_vMonitorPriorities[monitor->m_name] = static_cast<int64_t>(g_vMonitorPriorities.size());
++        int64_t priority = 0;
++        while (std::ranges::any_of(g_vMonitorPriorities, [priority](const auto& entry) { return entry.second.value == priority; })) {
++            priority++;
++        }
++        g_vMonitorPriorities[monitor->m_name] = priority;
+     }
+
+     int64_t workspaceIndex = calcWorkspaceBaseIndex(monitor->m_name);
