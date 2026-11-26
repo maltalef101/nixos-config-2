@@ -1,0 +1,116 @@
+Un monitor que pasa a espejar a otro (monitor = B, ..., mirror, A) no se
+desenchufa: CMonitor::setMirror muda sus workspaces al primer otro
+monitor (el panel) y sólo emite monitor.layoutChanged en el bus interno,
+sin monitor.removed ni ningún evento IPC. El plugin no lo desmapeaba (sus
+10 workspaces quedaban persistentes en el panel, que mostraba dos «1»
+si alguno tenía ventanas) ni lo volvía a mapear al dejar de espejar.
+
+Acá escucha monitor.layoutChanged: desmapea el monitor mapeado que pasó
+a espejo y mapea el que dejó de serlo. Si el espejo tenía el foco, su
+workspace activo queda como el activo del panel (el 21 entre el 1-10):
+el panel pasa a la misma posición de su rango (21 -> 1, adonde van sus
+ventanas). Y avisa por IPC
+(splitmonitormirrored>>B,20 con la base del rango que tenía, y
+splitmonitorunmirrored>>B), para que hypr-merge-rogues mude sus ventanas
+al rango del monitor donde cayeron y las devuelva después, como al
+desenchufar y reenchufar.
+
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,9 +1,12 @@
+ #include <algorithm>
++#include <format>
++#include <set>
+ #include <hyprland/src/Compositor.hpp>
+ #include <hyprland/src/config/ConfigManager.hpp>
+ #include <hyprland/src/config/lua/bindings/LuaBindingsInternal.hpp>
+ #include <hyprland/src/debug/log/Logger.hpp>
+ #include <hyprland/src/desktop/state/GlobalWindowController.hpp>
++#include <hyprland/src/managers/EventManager.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
+ #include <hyprland/src/state/WorkspacePlacementController.hpp>
+ #include <hyprland/src/state/WorkspaceState.hpp>
+@@ -204,6 +207,10 @@ SDispatchResult grabRogueWindows(const std::string& /*unused*/)
+     return {.success = true, .error = ""};
+ }
+
++// monitors seen as mirrors, to map them again when they stop being one
++std::set<MONITORID> g_mirroredMonitors;
++CHyprSignalListener e_monitorLayoutChangedHandle = nullptr;
++
+ void mapMonitor(const PHLMONITOR& monitor) // NOLINT(readability-convert-member-functions-to-
+ {
+     if (monitor->m_activeMonitorRule.m_disabled) {
+@@ -489,6 +496,64 @@ void monitorRemovedCallback(PHLMONITOR monitor) // NOLINT(performance-unnecessar
+         return;
+     }
+     unmapMonitor(monitor);
++    g_mirroredMonitors.erase(monitor->m_id);
++}
++
++// a monitor left showing one of the workspaces of a monitor that was unmapped (the focused one moves there as active)
++// switches to the same position in its own range
++void showOwnWorkspaces(const std::vector<std::string>& former)
++{
++    for (const PHLMONITOR& monitor : State::monitorState()->monitors()) {
++        if (monitor->m_activeWorkspace == nullptr || !g_vMonitorWorkspaceMap.contains(monitor->m_id) || g_vMonitorWorkspaceMap[monitor->m_id].empty())
++            continue;
++        const auto it = std::ranges::find(former, monitor->m_activeWorkspace->m_name);
++        if (it == former.end())
++            continue;
++
++        const auto& own = g_vMonitorWorkspaceMap[monitor->m_id];
++        const auto& name = own[std::min(static_cast<size_t>(it - former.begin()), own.size() - 1)];
++        auto workspace = State::workspaceState()->query().name(name).run();
++        if (workspace == nullptr)
++            workspace = State::workspaceState()->create(getWorkspaceIDNameFromString(name).id, monitor->m_id);
++        Log::logger->log(Log::INFO, "[split-monitor-workspaces] Switching monitor {} from workspace {} to {}", monitor->m_name, monitor->m_activeWorkspace->m_name, name);
++        monitor->changeWorkspace(workspace, false, true, monitor != getCurrentMonitor());
++    }
++}
++
++// setMirror moves the monitor's workspaces to another one and only emits monitor.layoutChanged (no monitor.removed,
++// no IPC event): unmap a monitor that became a mirror and map one that stopped being one, and tell IPC listeners, so
++// that hypr-merge-rogues can move its windows and bring them back
++void monitorLayoutChangedCallback()
++{
++    static bool running = false;
++    if (running)
++        return;
++    running = true;
++    Hyprutils::Utils::CScopeGuard guard([] { running = false; });
++
++    for (const PHLMONITOR& monitor : State::monitorState()->allMonitors()) {
++        if (monitor->isMirror()) {
++            const bool mapped = g_vMonitorWorkspaceMap.contains(monitor->m_id);
++            g_mirroredMonitors.insert(monitor->m_id);
++            if (mapped) {
++                Log::logger->log(Log::INFO, "[split-monitor-workspaces] Monitor {} became a mirror", monitor->m_name);
++                // with the base of its range, which unmapping forgets: a listener may not know it anymore
++                const auto base = calcWorkspaceBaseIndex(monitor->m_name);
++                const auto former = g_vMonitorWorkspaceMap[monitor->m_id];
++                unmapMonitor(monitor);
++                showOwnWorkspaces(former);
++                g_pEventManager->postEvent(SHyprIPCEvent{.event = "splitmonitormirrored", .data = std::format("{},{}", monitor->m_name, base)});
++            }
++        }
++        else if (g_mirroredMonitors.contains(monitor->m_id) && monitor->m_enabled) {
++            g_mirroredMonitors.erase(monitor->m_id);
++            if (!g_vMonitorWorkspaceMap.contains(monitor->m_id)) {
++                Log::logger->log(Log::INFO, "[split-monitor-workspaces] Monitor {} stopped being a mirror", monitor->m_name);
++                mapMonitor(monitor);
++                g_pEventManager->postEvent(SHyprIPCEvent{.event = "splitmonitorunmirrored", .data = monitor->m_name});
++            }
++        }
++    }
+ }
+
+ void configReloadedCallback() // NOLINT(performance-unnecessary-value-param)
+@@ -734,6 +799,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle)
+     Log::logger->log(Log::INFO, "[split-monitor-workspaces] Registering event listeners");
+     e_monitorAddedHandle = Event::bus()->m_events.monitor.added.listen(monitorAddedCallback);
+     e_monitorRemovedHandle = Event::bus()->m_events.monitor.removed.listen(monitorRemovedCallback);
++    e_monitorLayoutChangedHandle = Event::bus()->m_events.monitor.layoutChanged.listen(monitorLayoutChangedCallback);
+     e_configReloadedHandle = Event::bus()->m_events.config.reloaded.listen(configReloadedCallback);
+     e_preConfigReloadHandle = Event::bus()->m_events.config.preReload.listen(preConfigReloadCallback);
+

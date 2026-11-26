@@ -29,7 +29,9 @@
 		# cada monitor la menor prioridad libre (con size(), después de
 		# desenchufar uno, dos monitores tomaban el mismo rango y la barra del
 		# panel mostraba dos workspaces con el mismo número) y no mapea el
-		# monitor FALLBACK.
+		# monitor FALLBACK. El cuarto desmapea el monitor que pasa a espejar a
+		# otro (setMirror le muda los workspaces al panel sin evento) y lo
+		# vuelve a mapear al dejar de espejar, y avisa a hypr-merge-rogues.
 		split-monitor-workspaces = final.hyprlandPlugins.mkHyprlandPlugin {
 			pluginName = "split-monitor-workspaces";
 			version = "0.56.0";
@@ -38,6 +40,7 @@
 				./split-grabroguewindows-skip-specials.patch
 				./split-grabroguewindows-skip-swallowed.patch
 				./split-monitor-priority-libre.patch
+				./split-monitor-espejo.patch
 			];
 			nativeBuildInputs = [ final.meson final.ninja ];
 			meta = {

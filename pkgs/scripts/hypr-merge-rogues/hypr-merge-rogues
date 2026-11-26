@@ -21,6 +21,13 @@ count=10 # tags por monitor, en sintonía con plugin:split-monitor-workspaces:co
 
 declare -A base=() # nombre de monitor -> base de su rango (0, 10, 20, ...)
 
+# nombre de monitor -> la última base que se le vio, aunque ya no esté. Este
+# proceso va atrás de los eventos (cada monitoradded duerme): un snapshot
+# tardío, hecho después de que un monitor se cayera o pasara a espejo pero
+# antes de procesar ese evento, ya no tiene su base, y sin ella merge no
+# sabe de dónde viene cada ventana.
+declare -A ultima=()
+
 # address de ventana mudada por merge -> "salida posición workspace", donde
 # workspace es el id al que se la mudó. Vive en memoria: las addresses no
 # sobreviven a la sesión de hyprland, y este proceso tampoco.
@@ -47,11 +54,19 @@ snapshot() {
 			map(select(.id > 0)) | group_by(.monitor)[] |
 			[.[0].monitor, (map(.id) | min)] | @tsv')
 		if [ "$dup" -eq 0 ]; then
+			for mon in "${!base[@]}"; do
+				ultima[$mon]=${base[$mon]}
+			done
 			return 0
 		fi
 		sleep 1
 	done
 	return 0
+}
+
+# líneas "monitor<tab>base" a un objeto json, para jq
+bases_json() {
+	jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}'
 }
 
 merge() {
@@ -60,17 +75,19 @@ merge() {
 	# destruidos (el plugin les saca la persistencia en el mismo paso). Los
 	# que tienen ventanas quedan en la barra del que sigue hasta que se
 	# mudan sus ventanas, así que va todo en un jq y un solo hyprctl --batch.
-	local workspaces clients bases addr target slot from m cmds=""
+	local workspaces clients bases ultimas addr target slot from m cmds=""
 	workspaces=$(hyprctl workspaces -j)
 	clients=$(hyprctl clients -j)
-	bases=$(for m in "${!base[@]}"; do printf '%s\t%s\n' "$m" "${base[$m]}"; done |
-		jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}')
+	bases=$(for m in "${!base[@]}"; do printf '%s\t%s\n' "$m" "${base[$m]}"; done | bases_json)
+	ultimas=$(for m in "${!ultima[@]}"; do printf '%s\t%s\n' "$m" "${ultima[$m]}"; done | bases_json)
 
 	# Por cada workspace fuera del rango snapshoteado de su monitor actual,
 	# sus ventanas van a la misma posición en ese rango (13 -> 3). El
 	# monitor de origen es el que tenía ese rango en el snapshot previo a
 	# la caída (todavía no se re-snapshoteó, así que sigue ahí aunque ya no
-	# exista; cubre varias caídas juntas, p. ej. sacar un dock).
+	# exista; cubre varias caídas juntas, p. ej. sacar un dock), o si un
+	# snapshot tardío ya no lo tiene, el último que se le vio a ese rango
+	# entre los que no tiene hoy ningún monitor.
 	#
 	# Sin las ventanas tragadas (hidden y apuntadas por el .swallowing de
 	# otra): movetoworkspace les crea un tile en el layout aunque sigan
@@ -85,14 +102,16 @@ merge() {
 		if [ -n "$from" ]; then
 			origin[$addr]="$from $slot $target"
 		fi
-	done < <(jq -r --argjson base "$bases" --argjson count "$count" --argjson clients "$clients" '
+	done < <(jq -r --argjson base "$bases" --argjson ultima "$ultimas" --argjson count "$count" --argjson clients "$clients" '
 		[$clients[].swallowing] as $swallowed |
+		[$base[]] as $vigentes |
+		(($ultima | with_entries(select(.value as $v | $vigentes | index($v) | not))) + $base) as $origenes |
 		.[] | select(.id > 0) | . as $ws |
 		$base[$ws.monitor] as $b | select($b != null) |
 		select(($ws.id > $b and $ws.id <= $b + $count) | not) |
 		(($ws.id - 1) % $count + 1) as $slot |
 		((($ws.id - 1) / $count | floor) * $count) as $rango |
-		([$base | to_entries[] | select(.value == $rango) | .key] | last // "") as $from |
+		([$origenes | to_entries[] | select(.value == $rango) | .key] | last // "") as $from |
 		$clients[] | select(.workspace.id == $ws.id) |
 		select((.hidden and (.address | IN($swallowed[]))) | not) |
 		[.address, $b + $slot, $slot, $from] | @tsv' <<<"$workspaces")
@@ -160,6 +179,21 @@ socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 socat -U - UNIX-CONNECT:"$socket" | while IFS= read -r event; do
 	case $event in
 		monitorremoved*) merge ;;
+		# un monitor que pasa a espejar a otro no se desenchufa, pero sus
+		# workspaces caen en otro igual: el plugin (parche del overlay) lo
+		# desmapea y avisa con estos dos, y se lo trata como al
+		# desenchufarlo y reenchufarlo. NOMBRE,BASE: la base del rango que
+		# tenía, por si este proceso nunca llegó a verla (ver ultima)
+		splitmonitormirrored\>\>*)
+			espejo=${event#splitmonitormirrored>>}
+			ultima[${espejo%,*}]=${espejo##*,}
+			merge
+			;;
+		splitmonitorunmirrored\>\>*)
+			sleep 0.5
+			snapshot
+			restore "${event#splitmonitorunmirrored>>}"
+			;;
 		# el rango de un monitor puede cambiar al (re)mapearse. Solo la
 		# variante v1 (monitoradded>>NOMBRE), que trae el nombre pelado;
 		# la v2 llega igual y repetiría el trabajo

@@ -5,7 +5,8 @@
 # Hyprland salía de un input con otra glibc. Comprueba que arranca sin errores del cargador de mesa, que el
 # plugin split-monitor-workspaces carga y que sus dispatchers son válidos, y que con monitores headless desenchufados y
 # reenchufados (también con el panel apagado y vuelto a prender, y con dos externos por turno) cada monitor sigue con su
-# rango de workspaces. Y la configuración de maltalef en pirincho:
+# rango de workspaces, y que uno que pasa a espejar a otro deja el suyo y lo recupera, con sus ventanas, al dejar de
+# espejar. Y la configuración de maltalef en pirincho:
 # el hyprland.conf pasa --verify-config (curvas, animaciones con su estilo, reglas de capas), y hyprlock bloquea con
 # su hyprlock.conf sin errores de configuración. Con hyprlock arriba y la pantalla apagada (dpms off), una tecla o el mouse
 # la prenden, con los misc:key_press_enables_dpms y mouse_move_enables_dpms de maltalef.
@@ -172,7 +173,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("${hyprctl} dispatch exec 'foot --app-id=cuadro'")
         machine.wait_until_succeeds("${hyprctl} clients | grep -q 'class: cuadro'", timeout=60)
         machine.succeed("${hyprctl} dispatch closewindow class:cuadro")
-        esperar(clientes, [], 10)
+        esperar(lambda: [c for c in clientes() if c[0] == "cuadro"], [], 10)
 
     with subtest("con el panel apagado y vuelto a prender, el externo reenchufado vuelve a su rango"):
         machine.succeed("${hyprctl} output create headless EXT")
@@ -215,6 +216,51 @@ pkgs.testers.runNixOSTest {
             machine.succeed(f"${hyprctl} output create headless {nombre}")
             esperar(workspaces, sorted(dos_ext), 30)
         machine.succeed("${hyprctl} output remove A; ${hyprctl} output remove B")
+        esperar(workspaces, solo, 10)
+
+    # Un monitor que pasa a espejar a otro no se desenchufa: Hyprland muda sus workspaces al panel sin ningún evento IPC.
+    # El parche del overlay lo desmapea y avisa a hypr-merge-rogues, que muda sus ventanas (21 -> 1) y las devuelve al
+    # dejar de espejar, o cuando el monitor espejado se desenchufa y el espejo vuelve a ser un monitor más. El script
+    # va atrás de los eventos (cada monitoradded duerme), así que a las ventanas se les da un minuto.
+    def activo(monitor):
+        return int(machine.succeed(f"${hyprctl} monitors -j | jq '.[] | select(.name == \"{monitor}\") | .activeWorkspace.id'"))
+
+    with subtest("un monitor que espeja a otro deja sus workspaces y sus ventanas vuelven al dejar de espejar"):
+        dos_ext = sorted(solo + [[i, "A"] for i in range(11, 21)] + [[i, "B"] for i in range(21, 31)])
+        espejando = sorted(solo + [[i, "A"] for i in range(11, 21)])
+        machine.succeed("${hyprctl} output create headless A")
+        machine.succeed("${hyprctl} output create headless B")
+        esperar(workspaces, dos_ext, 30)
+        machine.succeed("${hyprctl} dispatch focusmonitor B")
+        machine.succeed("${hyprctl} dispatch split-workspace 1")
+        machine.succeed("${hyprctl} dispatch exec 'foot --app-id=espejo'")
+        machine.wait_until_succeeds("${hyprctl} clients | grep -q 'class: espejo'", timeout=60)
+        assert clientes() == [["espejo", 21]], clientes()
+        machine.succeed("${hyprctl} dispatch focusmonitor Virtual-1")
+
+        regla_monitor("B,preferred,auto,1,mirror,A")
+        esperar(workspaces, espejando, 30)
+        esperar(clientes, [["espejo", 1]], 60)
+        regla_monitor("B,preferred,auto,1")
+        esperar(workspaces, dos_ext, 30)
+        esperar(clientes, [["espejo", 21]], 60)
+
+        # con el foco en B, su workspace activo quedaba como el activo del panel (el 21 entre el 1-10)
+        machine.succeed("${hyprctl} dispatch focusmonitor B")
+        assert activo("B") == 21, activo("B")
+        regla_monitor("B,preferred,auto,1,mirror,A")
+        esperar(workspaces, espejando, 30)
+        assert activo("Virtual-1") == 1, activo("Virtual-1")
+        esperar(clientes, [["espejo", 1]], 60)
+
+        # el espejado se desenchufa: B deja de espejar antes de que A suelte su rango, y vuelve al 21-30
+        machine.succeed("${hyprctl} output remove A")
+        esperar(workspaces, sorted(solo + [[i, "B"] for i in range(21, 31)]), 30)
+        esperar(clientes, [["espejo", 21]], 60)
+
+        machine.succeed("${hyprctl} dispatch closewindow class:espejo")
+        esperar(clientes, [], 10)
+        machine.succeed("${hyprctl} keyword monitor B,preferred,auto,1; ${hyprctl} output remove B")
         esperar(workspaces, solo, 10)
 
     # --verify-config mira las curvas, el estilo de cada animación y el efecto de cada layerrule (hyprctl keyword no:
