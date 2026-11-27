@@ -8,6 +8,8 @@
     ./features/desktop/common/optional/network.nix
     # el navegador por omisión (Firefox sigue, detrás)
     ./features/desktop/common/optional/qutebrowser
+    # el Secret Service (secret-tool, libsecret) sobre pass
+    ./features/desktop/common/optional/llavero.nix
     ./features/cli/optional/claude-swap.nix
     ./features/cli/optional/flota.nix
     # el gpg confía en la raíz de la PKI del trabajo (del input infra)

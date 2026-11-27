@@ -26,6 +26,7 @@ call `sudo` still work.
 nix build .#checks.x86_64-linux.tema       # the theme and maltalef's desktop on pirincho
 nix build .#checks.x86_64-linux.hyprland   # VM test: pirincho's Hyprland, plugin, hyprland.conf, hyprlock
 nix build .#checks.x86_64-linux.qutebrowser  # qutebrowser's urlutils tests on maltalef's patched source
+nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-tool
 nix flake check --no-build --keep-going    # evaluation only
 ```
 Run the checks one by one. `nix flake check` reports two failures that predate everything else: `c64` (see Hosts)
@@ -122,7 +123,9 @@ maltalef's features under `home/maltalef/features/`:
 - `cli/` — zsh, nvim, tmux, git, gpg, ssh, pass, starship, superfile; `optional/claude-swap.nix`, `optional/flota.nix`
   (the `flota` input's package and `nodejs`, which the flota Claude Code plugin's hooks need)
 - `desktop/common/` — foot, firefox (+ `firefox-tema.nix`), zathura, fonts, mimeapps, xdg; `optional/` (batsignal,
-  piper, network, qutebrowser). birdtray, dragon, redshift, rofi and unclutter are X11 leftovers, not imported.
+  piper, network, qutebrowser, and `llavero.nix`: the session's Secret Service, `pass-secret-service` over maltalef's
+  pass, D-Bus-activated, with `secret-tool`; its entries go to `secret_service/` in the store).
+  birdtray, dragon, redshift, rofi and unclutter are X11 leftovers, not imported.
 - `desktop/hyprland/` — Hyprland (with `animaciones.nix`), waybar (+ `vpn.nix`), fuzzel, hyprlock, hypridle,
   hyprsunset, hyprpaper, swaync, tessen, clipse, `pantallas.nix` (per-station monitor layout and the eDP scale: a
   fuzzel menu on F7/`$mod+o` and a hotplug watcher, `pkgs/scripts/hypr-pantallas`; per-monitor defaults in
