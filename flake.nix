@@ -72,7 +72,7 @@
 		# `git -C ~/documents/infra rev-parse origin/main` y `nix flake lock`.
 		# Para iterar sobre un cambio de infra sin commitear:
 		# --override-input infra 'git+file:///home/maltalef/documents/infra?dir=nixos'
-		url = "git+file:///home/maltalef/documents/infra?dir=nixos&ref=main&rev=d6ebdf110b0dfb47f9a992abbe08d7bd1c07204a";
+		url = "git+file:///home/maltalef/documents/infra?dir=nixos&ref=main&rev=789be5500dbe83a018cf04a3b9baed13ee19d093";
 		inputs.nixpkgs.follows = "nixpkgs";
 		inputs.home-manager.follows = "home-manager";
 	};
