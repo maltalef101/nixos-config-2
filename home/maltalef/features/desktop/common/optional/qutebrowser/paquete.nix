@@ -214,6 +214,8 @@ let
     c.statusbar.show = 'always'
     c.statusbar.widgets = ['keypress', 'search_match', 'url', 'scroll', 'progress']
     c.scrolling.bar = 'overlay'
+    # el scroll suave de QtWebEngine (ScrollAnimatorEnabled); :scroll-px sigue saltando de golpe
+    c.scrolling.smooth = True
     c.downloads.position = 'bottom'
     c.downloads.remove_finished = 10000
     c.completion.height = '40%'
