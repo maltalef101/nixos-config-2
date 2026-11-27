@@ -3,10 +3,12 @@
 #
 # Toma la unidad de usuario y el .service de D-Bus de pass-secret-service que genera su home-manager (las rutas son
 # las de maltalef: el usuario de la VM se llama igual) y los pone en su home, con un gpg y un pass de prueba (una
-# clave sin frase). Comprueba que el servicio no arranca solo, que org.freedesktop.secrets se activa por D-Bus en el
-# primer pedido, y que secret-tool guarda (la clave por la entrada estándar), busca con --all, lee y borra, como lo
-# usan las apps; que la entrada queda cifrada en secret_service/ del store, y que se lee de nuevo después de parar el
-# servicio (lo vuelve a activar el pedido).
+# clave sin frase). El store no tiene .gpg-id en la raíz, como el de maltalef (la clave va por PASSWORD_STORE_KEY).
+# Comprueba que el servicio crea el .gpg-id de su subcarpeta con la clave configurada y no pisa uno que ya esté, que
+# no arranca solo, que org.freedesktop.secrets se activa por D-Bus en el primer pedido, y que secret-tool guarda (la
+# clave por la entrada estándar), busca con --all, lee y borra, como lo usan las apps; que la entrada queda cifrada en
+# la subcarpeta, que pass la lee, que la raíz sigue sin .gpg-id, y que se lee de nuevo después de parar el servicio
+# (lo vuelve a activar el pedido).
 { pkgs, outputs, ... }:
 let
   pirincho = outputs.nixosConfigurations.pirincho;
@@ -16,6 +18,8 @@ let
   gnupghome = hm.programs.gpg.homedir;
   store = hm.programs.password-store.settings.PASSWORD_STORE_DIR;
   pass = hm.programs.password-store.package;
+  carpeta = hm.services.pass-secret-service.storePath;
+  clave = hm.programs.password-store.settings.PASSWORD_STORE_KEY;
 in
 pkgs.testers.runNixOSTest {
   name = "llavero";
@@ -55,17 +59,30 @@ pkgs.testers.runNixOSTest {
         machine.succeed("loginctl enable-linger maltalef")
         machine.wait_for_unit("user@1000.service")
 
-    with subtest("un gpg y un pass de prueba"):
+    with subtest("un gpg y un pass de prueba, sin .gpg-id en la raíz"):
         como("mkdir -p -m 700 $GNUPGHOME && gpg --batch --pinentry-mode loopback --passphrase \"\" "
              "--quick-gen-key \"prueba <prueba@example.invalid>\" default default never")
         fpr = como("gpg --with-colons --list-secret-keys | awk -F: \"/^fpr/ {print \\$10; exit}\"").strip()
-        como(f"pass init {fpr}")
+        como(f"mkdir -p -m 700 $PASSWORD_STORE_DIR && echo hola | PASSWORD_STORE_KEY={fpr} pass insert -m otra")
+        como("test ! -e $PASSWORD_STORE_DIR/.gpg-id")
 
-    with subtest("no arranca solo: lo activa el primer pedido por D-Bus"):
+    with subtest("el servicio crea el .gpg-id de su subcarpeta con la clave configurada"):
+        como("systemctl --user start pass-secret-service")
+        assert como("cat ${carpeta}/.gpg-id").strip() == "${clave}"
+        assert como("stat -c %a ${carpeta}/.gpg-id").strip() == "600"
+        como("test ! -e $PASSWORD_STORE_DIR/.gpg-id")
+        como("systemctl --user stop pass-secret-service")
+
+    with subtest("un .gpg-id puesto a mano en la subcarpeta, con la clave de prueba"):
+        como(f"pass init -p ${baseNameOf carpeta} {fpr}")
+        assert como("cat ${carpeta}/.gpg-id").strip() == fpr
+
+    with subtest("no arranca solo: lo activa el primer pedido por D-Bus, sin pisar el .gpg-id"):
         falla("systemctl --user is-active pass-secret-service")
         como(f"printf %s secreto-de-prueba | secret-tool store --label=\"prueba (correo)\" {atributos} "
              "correo yo@example.invalid")
         como("systemctl --user is-active pass-secret-service")
+        assert como("cat ${carpeta}/.gpg-id").strip() == fpr
 
     with subtest("lookup y search --all"):
         assert como(f"secret-tool lookup {atributos}").strip() == "secreto-de-prueba"
@@ -73,10 +90,12 @@ pkgs.testers.runNixOSTest {
         assert "secret = secreto-de-prueba" in busqueda, busqueda
         assert "attribute.correo = yo@example.invalid" in busqueda, busqueda
 
-    with subtest("cifrada en secret_service/ del store, y pass sigue igual"):
-        como("ls $PASSWORD_STORE_DIR/secret_service/*/*.gpg")
+    with subtest("cifrada en la subcarpeta, pass la lee, y el resto del store sigue igual"):
+        entrada = como("cd $PASSWORD_STORE_DIR && ls ${baseNameOf carpeta}/secret_service/*/*.gpg").strip()
+        assert como(f"pass show {entrada[:-4]}").strip() == "secreto-de-prueba", entrada
         falla("grep -r secreto-de-prueba ${store}")
-        como("echo hola | pass insert -m otra && test \"$(pass show otra)\" = hola")
+        assert como("pass show otra").strip() == "hola"
+        como("test ! -e $PASSWORD_STORE_DIR/.gpg-id")
 
     with subtest("después de pararlo, el pedido lo vuelve a activar y la lee del store"):
         como("systemctl --user stop pass-secret-service")

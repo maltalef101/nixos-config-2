@@ -124,7 +124,9 @@ maltalef's features under `home/maltalef/features/`:
   (the `flota` input's package and `nodejs`, which the flota Claude Code plugin's hooks need)
 - `desktop/common/` — foot, firefox (+ `firefox-tema.nix`), zathura, fonts, mimeapps, xdg; `optional/` (batsignal,
   piper, network, qutebrowser, and `llavero.nix`: the session's Secret Service, `pass-secret-service` over maltalef's
-  pass, D-Bus-activated, with `secret-tool`; its entries go to `secret_service/` in the store).
+  pass, D-Bus-activated, with `secret-tool`; its store is the `llavero/` subfolder, with its own `.gpg-id` that the
+  service writes from `PASSWORD_STORE_KEY` if missing, since the store's root has none and pypass needs one; its
+  entries go to `llavero/secret_service/`).
   birdtray, dragon, redshift, rofi and unclutter are X11 leftovers, not imported.
 - `desktop/hyprland/` — Hyprland (with `animaciones.nix`), waybar (+ `vpn.nix`), fuzzel, hyprlock, hypridle,
   hyprsunset, hyprpaper, swaync, tessen, clipse, `pantallas.nix` (per-station monitor layout and the eDP scale: a
