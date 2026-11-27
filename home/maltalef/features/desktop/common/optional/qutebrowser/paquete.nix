@@ -24,6 +24,11 @@
 #   :tree-tab-group-focus (pasar al grupo siguiente o anterior) y :tree-tab-open-in-group (abrir una pestaña al
 #   final del grupo de la activa). Un grupo es una pestaña de primer nivel con
 #   hijas, o la página qute://treegroup/<nombre> de :tree-tab-create-group, y se colapsa con :tree-tab-toggle-hide.
+# - https por omisión (https-por-omision.patch): lo que se escribe sin esquema y se toma como dirección
+#   (`:open ejemplo.com`, la línea de comandos, las quickmarks) se abre con https://, no con el http:// que completa
+#   QUrl.fromUserInput; no hay opción de configuración para eso. Siguen con http un http:// explícito, un puerto
+#   explícito (ejemplo.com:8080), localhost (y *.localhost) y las direcciones IP. Las búsquedas no cambian. Sus
+#   pruebas están en el test_urlutils.py de qutebrowser, y las corre checks.qutebrowser.
 # `web`: las direcciones de trabajo (`correo`, `idp`), las de chaska.maestro.web del home de pirincho; null, sin el
 # correo ni el login con el ticket.
 { lib, writeText, writeShellApplication, runCommand, symlinkJoin, python3, qutebrowser, coreutils, findutils
@@ -33,7 +38,7 @@ let
   dominioCorreo = lib.removePrefix "https://" web.correo;
 
   qutebrowserArbol = qutebrowser.overrideAttrs (viejo: {
-    patches = (viejo.patches or [ ]) ++ [ ./arbol-de-pestanas.patch ./grupos.patch ];
+    patches = (viejo.patches or [ ]) ++ [ ./arbol-de-pestanas.patch ./grupos.patch ./https-por-omision.patch ];
   });
 
   # Las mismas cinco que el Firefox de prueba: el calendario del webmail de trabajo no

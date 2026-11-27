@@ -1,0 +1,129 @@
+diff --git a/qutebrowser/utils/urlutils.py b/qutebrowser/utils/urlutils.py
+index 5024ae6..8d3a1a5 100644
+--- a/qutebrowser/utils/urlutils.py
++++ b/qutebrowser/utils/urlutils.py
+@@ -230,6 +230,30 @@ def _is_url_dns(urlstr: str) -> bool:
+     return info.error() == QHostInfo.HostInfoError.NoError
+
+
++def _address_from_user_input(urlstr: str) -> QUrl:
++    """Get a QUrl for an address typed by the user, with https by default.
++
++    nixos-config-2 (maltalef's qutebrowser): QUrl.fromUserInput completes an
++    address typed without a scheme ("example.com") with http://; this uses
++    https:// instead. It stays http with an explicit http://, an explicit port
++    ("example.com:8080", likely a service without TLS), localhost (and
++    *.localhost) and IP addresses (routers, printers, local servers).
++
++    Args:
++        urlstr: The address as typed, stripped.
++    """
++    url = QUrl.fromUserInput(urlstr)
++    if url.scheme() != 'http' or urlstr.lower().startswith('http:'):
++        return url
++    host = url.host()
++    if url.port() != -1 or host == 'localhost' or host.endswith('.localhost'):
++        return url
++    if not utils.raises(ValueError, ipaddress.ip_address, host):
++        return url
++    url.setScheme('https')
++    return url
++
++
+ def fuzzy_url(urlstr: str,
+               cwd: str = None,
+               relative: bool = False,
+@@ -260,10 +284,10 @@ def fuzzy_url(urlstr: str,
+         try:
+             url = _get_search_url(urlstr)
+         except ValueError:  # invalid search engine
+-            url = QUrl.fromUserInput(urlstr)
++            url = _address_from_user_input(urlstr)
+     else:  # probably an address
+         log.url.debug("URL is a fuzzy address")
+-        url = QUrl.fromUserInput(urlstr)
++        url = _address_from_user_input(urlstr)
+     log.url.debug("Converting fuzzy term {!r} to URL -> {}".format(
+         urlstr, url.toDisplayString()))
+     ensure_valid(url)
+diff --git a/tests/unit/utils/test_urlutils.py b/tests/unit/utils/test_urlutils.py
+index 9940c47..b8b1362 100644
+--- a/tests/unit/utils/test_urlutils.py
++++ b/tests/unit/utils/test_urlutils.py
+@@ -144,7 +144,7 @@ class TestFuzzyUrl:
+
+         url = urlutils.fuzzy_url('foo', relative=True)
+         assert not os_mock.path.exists.called
+-        assert url == QUrl('http://foo')
++        assert url == QUrl('https://foo')
+
+     @pytest.mark.parametrize('path, expected', [
+         ('/foo', QUrl('file:///foo')),
+@@ -173,7 +173,7 @@ class TestFuzzyUrl:
+         is_url_mock.return_value = True
+
+         url = urlutils.fuzzy_url('foo')
+-        assert url == QUrl('http://foo')
++        assert url == QUrl('https://foo')
+
+     def test_search_term(self, os_mock, is_url_mock, get_search_url_mock):
+         """Test passing something with do_search=True."""
+@@ -192,14 +192,56 @@ class TestFuzzyUrl:
+         get_search_url_mock.side_effect = ValueError
+
+         url = urlutils.fuzzy_url('foo', do_search=True)
+-        assert url == QUrl('http://foo')
++        assert url == QUrl('https://foo')
+
+     def test_no_do_search(self, is_url_mock):
+         """Test with do_search = False."""
+         is_url_mock.return_value = False
+
+         url = urlutils.fuzzy_url('foo', do_search=False)
+-        assert url == QUrl('http://foo')
++        assert url == QUrl('https://foo')
++
++    @pytest.mark.parametrize('urlstr, expected', [
++        # nixos-config-2: https by default for an address without a scheme
++        ('example.com', 'https://example.com'),
++        ('www.example.com/path?q=1#frag', 'https://www.example.com/path?q=1#frag'),
++        ('user@example.com/foo', 'https://user@example.com/foo'),
++        ('ñandú.example', 'https://ñandú.example'),
++        # an explicit http:// stays
++        ('http://example.com', 'http://example.com'),
++        ('HTTP://example.com/', 'http://example.com/'),
++        ('https://example.com', 'https://example.com'),
++        # an explicit port, localhost and IP addresses stay http
++        ('example.com:8080', 'http://example.com:8080'),
++        ('example.com:443', 'http://example.com:443'),
++        ('localhost', 'http://localhost'),
++        ('localhost:8000/foo', 'http://localhost:8000/foo'),
++        ('app.localhost', 'http://app.localhost'),
++        ('127.0.0.1', 'http://127.0.0.1'),
++        ('192.168.1.1/admin', 'http://192.168.1.1/admin'),
++        ('[::1]', 'http://[::1]'),
++        # other schemes
++        ('ftp.example.com', 'ftp://ftp.example.com'),
++        ('qute://version', 'qute://version'),
++        ('about:blank', 'about:blank'),
++        ('file:///tmp', 'file:///tmp'),
++    ])
++    def test_address_https(self, urlstr, expected, is_url_mock):
++        """An address without a scheme gets https, with some exceptions."""
++        is_url_mock.return_value = True
++        url = urlutils.fuzzy_url(urlstr)
++        assert url == QUrl(expected)
++
++    @pytest.mark.parametrize('urlstr', ['example.com', 'foo bar'])
++    def test_search_not_https(self, urlstr, config_stub, is_url_mock):
++        """A search keeps the search engine's URL as it is."""
++        config_stub.val.url.searchengines = {
++            'DEFAULT': 'http://www.example.org/?q={}',
++        }
++        is_url_mock.return_value = False
++        url = urlutils.fuzzy_url(urlstr)
++        assert url.scheme() == 'http'
++        assert url.host() == 'www.example.org'
+
+     @pytest.mark.parametrize('do_search', [True, False])
+     def test_invalid_url(self, do_search, caplog):

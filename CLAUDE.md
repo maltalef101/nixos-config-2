@@ -25,6 +25,7 @@ call `sudo` still work.
 ```bash
 nix build .#checks.x86_64-linux.tema       # the theme and maltalef's desktop on pirincho
 nix build .#checks.x86_64-linux.hyprland   # VM test: pirincho's Hyprland, plugin, hyprland.conf, hyprlock
+nix build .#checks.x86_64-linux.qutebrowser  # qutebrowser's urlutils tests on maltalef's patched source
 nix flake check --no-build --keep-going    # evaluation only
 ```
 Run the checks one by one. `nix flake check` reports two failures that predate everything else: `c64` (see Hosts)
@@ -45,8 +46,9 @@ groups patches, `config.py` with the theme, the wrapper) and `default.nix` (the 
 normal directories; `:set` changes go to `autoconfig.yml`, loaded last. The build measures the WCAG contrast of its
 colors (`contraste`). Before its first start, the wrapper runs `qutebrowser-desde-prueba`, which copies, once, what
 the old test qutebrowser left in `~/.local/share/qutebrowser-prueba` (it refuses while that one is running, and
-deletes nothing). The patches are rebased on qutebrowser 3.7.0: a newer nixpkgs qutebrowser will likely need them
-rebased.
+deletes nothing). `https-por-omision.patch` makes an address typed without a scheme open with `https://` (not with an
+explicit port, localhost or an IP); `checks.qutebrowser` runs its tests. The patches are rebased on qutebrowser 3.7.0:
+a newer nixpkgs qutebrowser will likely need them rebased.
 
 ### Comparing builds
 `hosts/common/nix.nix` puts every input, `self` included, in `nix.registry`, so pirincho's toplevel `drvPath`
