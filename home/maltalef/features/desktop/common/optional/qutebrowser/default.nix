@@ -22,6 +22,8 @@ in
       force = true;
     };
     "qutebrowser/greasemonkey/youtube-publicidad.user.js".source = ./youtube-publicidad.user.js;
+    # content.autoplay no frena los videos silenciados; esto sí (en todos los sitios)
+    "qutebrowser/greasemonkey/sin-autoplay-silenciado.user.js".source = ./sin-autoplay-silenciado.user.js;
   };
 
   systemd.user.sessionVariables.BROWSER = "qutebrowser";

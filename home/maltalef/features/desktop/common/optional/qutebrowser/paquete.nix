@@ -264,7 +264,8 @@ let
     '') dominios}
     config.set('content.javascript.clipboard', 'access-paste', 'https://web.whatsapp.com/*')
     config.set('content.javascript.clipboard', 'access-paste', 'https://web.telegram.org/*')
-    # sin videos ni audios que arrancan solos, en ningún sitio (tampoco YouTube): arrancan con un clic
+    # sin videos ni audios que arrancan solos, en ningún sitio (tampoco YouTube): arrancan con un clic. Los
+    # silenciados los frena el userscript sin-autoplay-silenciado.user.js (default.nix): esto no los alcanza
     c.content.autoplay = False
 
     # -- Privacidad, como el Firefox de siempre --
