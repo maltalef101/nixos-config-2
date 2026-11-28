@@ -22,7 +22,8 @@
 #   sidebar en la barra (y que Firefox todavía lo introduzca como hoy), la Browser Toolbox habilitada y preguntando
 #   antes de conectar, y sólo el foco encima. El de mw, sin layout.css.devPixelsPerPx.
 # - qutebrowser de maltalef en pirincho: el navegador por omisión (xdg-mime con Firefox detrás, BROWSER), el
-#   config.py del paquete con autoconfig.yml al final, el .desktop al envoltorio y el contraste de sus colores.
+#   config.py del paquete con autoconfig.yml al final y sin autoplay en ningún sitio, el .desktop al envoltorio y el
+#   contraste de sus colores.
 # - La waybar de maltalef en pirincho: sin el módulo de red, con el módulo VPN, el volumen y la batería en la isla del
 #   estado, los emojis, las métricas sin ancho fijo (cada isla mide lo que su texto) y con el número pegado al
 #   emoji, la temperatura del k10temp (sensores.temperaturaCpu del host), el calendario en el reloj (el año en 4 filas de 3 meses), el reloj cada segundo (también en la barra sin el tema, la de c128), y sólo los workspaces ocupados y el activo.
@@ -270,7 +271,8 @@ let
 
   # qutebrowser de maltalef en pirincho: el navegador por omisión (primero en xdg-mime, con Firefox detrás, y en
   # BROWSER), su config.py en ~/.config/qutebrowser con autoconfig.yml cargado al final (lo cambiado con :set le
-  # gana), y el .desktop que va al envoltorio. El contraste de sus colores se mide en el build (`contraste`).
+  # gana), sin autoplay en ningún sitio (ni excepciones por patrón), y el .desktop que va al envoltorio. El contraste
+  # de sus colores se mide en el build (`contraste`).
   qute = pirincho.maltalef;
   qutebrowser = lib.findFirst (p: p ? contraste) null qute.home.packages;
   escritorioQute = "org.qutebrowser.qutebrowser.desktop";
@@ -285,7 +287,10 @@ let
       [ "text/html" "x-scheme-handler/http" "x-scheme-handler/https" ]
     ++ lib.optional (qute.systemd.user.sessionVariables.BROWSER or null != "qutebrowser") "qutebrowser: BROWSER no es qutebrowser"
     ++ lib.optional (lib.last configQute != "config.load_autoconfig(True)")
-      "qutebrowser: config.py no termina cargando autoconfig.yml (lo cambiado con :set tiene que ganar)";
+      "qutebrowser: config.py no termina cargando autoconfig.yml (lo cambiado con :set tiene que ganar)"
+    ++ lib.optional (!lib.elem "c.content.autoplay = False" configQute) "qutebrowser: config.py no apaga el autoplay"
+    ++ lib.optional (lib.any (lib.hasInfix "'content.autoplay'") configQute)
+      "qutebrowser: config.py deja sitios con autoplay (no va ninguna excepción)";
 
   # Un GTK3 de verdad (en Xvfb) con el tema: carga sin errores, y da sus colores de fondo, texto y campo, y el
   # redondeo de los botones.

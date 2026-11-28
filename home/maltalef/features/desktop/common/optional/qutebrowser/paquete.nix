@@ -264,10 +264,8 @@ let
     '') dominios}
     config.set('content.javascript.clipboard', 'access-paste', 'https://web.whatsapp.com/*')
     config.set('content.javascript.clipboard', 'access-paste', 'https://web.telegram.org/*')
-    # sin videos que arrancan solos (los diarios), salvo en YouTube y YouTube Music
+    # sin videos ni audios que arrancan solos, en ningún sitio (tampoco YouTube): arrancan con un clic
     c.content.autoplay = False
-    config.set('content.autoplay', True, 'https://www.youtube.com/*')
-    config.set('content.autoplay', True, 'https://music.youtube.com/*')
 
     # -- Privacidad, como el Firefox de siempre --
     c.content.geolocation = False
