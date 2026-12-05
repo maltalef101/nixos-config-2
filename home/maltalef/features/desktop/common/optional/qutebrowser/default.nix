@@ -8,13 +8,30 @@ let
     # las direcciones de trabajo (el correo y el login con el ticket), del home de maestro del input infra; sin él,
     # nada de eso
     web = config.chaska.maestro.web or null;
+    inherit (config.qutebrowser) descartar;
   };
   escritorio = "org.qutebrowser.qutebrowser.desktop";
 in
 {
-  home.packages = [ qutebrowser ];
+  # Descartar solas las pestañas que no se usan (descartar.py; ver paquete.nix). Para apagarlo:
+  # `qutebrowser.descartar.enable = false;` (o, sin rebuild, xd o `:set tabs.discard.enabled false`).
+  options.qutebrowser.descartar = {
+    enable = lib.mkEnableOption "descartar las pestañas de fondo que no se usan" // { default = true; };
+    minutos = lib.mkOption {
+      type = lib.types.numbers.nonnegative;
+      default = 30;
+      description = "Minutos sin mirar una pestaña de fondo hasta descartarla; 0, nunca por inactividad.";
+    };
+    topeMiB = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 4096;
+      description = "Tope de memoria (MiB) de qutebrowser y sus procesos; al pasarlo se descartan las de fondo, de la más vieja a la más nueva. 0: sin tope.";
+    };
+  };
 
-  xdg.configFile = {
+  config.home.packages = [ qutebrowser ];
+
+  config.xdg.configFile = {
     # Un qutebrowser abierto alguna vez sin config deja un config.py vacío; éste lo reemplaza. Lo cambiado con :set
     # va a autoconfig.yml, que no se toca.
     "qutebrowser/config.py" = {
@@ -26,10 +43,10 @@ in
     "qutebrowser/greasemonkey/sin-autoplay-silenciado.user.js".source = ./sin-autoplay-silenciado.user.js;
   };
 
-  systemd.user.sessionVariables.BROWSER = "qutebrowser";
+  config.systemd.user.sessionVariables.BROWSER = "qutebrowser";
 
   # adelante de los de firefox.nix: el primero de cada lista es el que se abre, y Firefox queda como alternativa
-  xdg.mimeApps.defaultApplications = lib.genAttrs [
+  config.xdg.mimeApps.defaultApplications = lib.genAttrs [
     "text/html"
     "text/xml"
     "x-scheme-handler/http"

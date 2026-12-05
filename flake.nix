@@ -159,6 +159,7 @@
         hyprland = import ./checks/hyprland.nix { inherit pkgs inputs outputs; };
         llavero = import ./checks/llavero.nix { inherit pkgs inputs outputs; };
         qutebrowser = import ./checks/qutebrowser.nix { inherit pkgs inputs outputs; };
+        qutebrowser-descartar = import ./checks/qutebrowser-descartar.nix { inherit pkgs inputs outputs; };
         tema = import ./checks/tema.nix { inherit pkgs inputs outputs; };
       });
 

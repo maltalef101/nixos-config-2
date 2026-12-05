@@ -1,0 +1,31 @@
+
+# Las opciones del componente descartar (descartar.py); paquete.nix las suma al final de configdata.yml.
+
+tabs.discard.enabled:
+  default: false
+  type: Bool
+  backend: QtWebEngine
+  desc: >-
+    Descartar solas las pestañas de fondo que no se usan: primero se congelan (Frozen) y, si QtWebEngine lo
+    recomienda, se descartan (Discarded): se libera su memoria y se recargan al volver a ellas. Nunca la visible, las
+    fijadas, las que suenan ni las páginas qute://. `:tab-discard` lo hace a mano, aunque esto esté apagado.
+
+tabs.discard.timeout:
+  default: 30
+  type:
+    name: Float
+    minval: 0
+  backend: QtWebEngine
+  desc: >-
+    Minutos sin mirar una pestaña de fondo hasta descartarla (con `tabs.discard.enabled`). 0: nunca por inactividad.
+
+tabs.discard.memory_limit:
+  default: 4096
+  type:
+    name: Int
+    minval: 0
+    maxval: maxint
+  backend: QtWebEngine
+  desc: >-
+    Tope de memoria en MiB de qutebrowser y sus procesos (con `tabs.discard.enabled`): al pasarlo, se descartan las
+    pestañas de fondo de a una, de la que hace más que no se mira a la más reciente, hasta bajar. 0: sin tope.

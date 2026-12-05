@@ -26,6 +26,7 @@ call `sudo` still work.
 nix build .#checks.x86_64-linux.tema       # the theme and maltalef's desktop on pirincho
 nix build .#checks.x86_64-linux.hyprland   # VM test: pirincho's Hyprland, plugin, hyprland.conf, hyprlock
 nix build .#checks.x86_64-linux.qutebrowser  # qutebrowser's urlutils tests on maltalef's patched source
+nix build .#checks.x86_64-linux.qutebrowser-descartar  # VM test: qutebrowser unloading idle tabs (descartar.py)
 nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-tool
 nix flake check --no-build --keep-going    # evaluation only
 ```
@@ -50,6 +51,15 @@ the old test qutebrowser left in `~/.local/share/qutebrowser-prueba` (it refuses
 deletes nothing). `https-por-omision.patch` makes an address typed without a scheme open with `https://` (not with an
 explicit port, localhost or an IP); `checks.qutebrowser` runs its tests. The patches are rebased on qutebrowser 3.7.0:
 a newer nixpkgs qutebrowser will likely need them rebased.
+
+Idle tabs are unloaded by `descartar.py`, a qutebrowser component that `paquete.nix` copies into
+`qutebrowser/components/` in `postPatch`, with its settings (`tabs.discard.enabled`, `.timeout` in minutes,
+`.memory_limit` in MiB) appended to `configdata.yml` from `descartar.yml`. It uses QtWebEngine's page lifecycle
+(Frozen, then Discarded when `recommendedState` allows it; never the visible, pinned or audible tabs, nor `qute://`)
+after N minutes unseen, or oldest first while qutebrowser and its child processes are over the memory limit.
+`:tab-discard` (`zD`) does it by hand; `xd` toggles it. The home-manager option `qutebrowser.descartar` (`enable`,
+`minutos`, `topeMiB`) writes the values into `config.py`. `checks.qutebrowser-descartar` is its VM test (Xvfb, local
+pages).
 
 ### Comparing builds
 `hosts/common/nix.nix` puts every input, `self` included, in `nix.registry`, so pirincho's toplevel `drvPath`

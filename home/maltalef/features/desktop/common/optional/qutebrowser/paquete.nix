@@ -29,16 +29,28 @@
 #   QUrl.fromUserInput; no hay opción de configuración para eso. Siguen con http un http:// explícito, un puerto
 #   explícito (ejemplo.com:8080), localhost (y *.localhost) y las direcciones IP. Las búsquedas no cambian. Sus
 #   pruebas están en el test_urlutils.py de qutebrowser, y las corre checks.qutebrowser.
+# - Las pestañas que no se usan se descartan solas (descartar.py, un componente propio que se copia a
+#   qutebrowser/components/, con sus opciones tabs.discard.* en descartar.yml): a los N minutos sin mirarlas o al
+#   pasar un tope de memoria, salvo la visible, las fijadas y las que suenan; al volver a una, se recarga. Lo prende
+#   y lo ajusta `descartar` (la opción qutebrowser.descartar de default.nix); a mano, :tab-discard (zD), y xd lo
+#   prende y lo apaga (queda en autoconfig.yml, como un :set). Lo prueba checks.qutebrowser-descartar.
 # `web`: las direcciones de trabajo (`correo`, `idp`), las de chaska.maestro.web del home de pirincho; null, sin el
 # correo ni el login con el ticket.
+# `descartar`: { enable; minutos; topeMiB; } (topeMiB 0: sin tope por memoria; minutos 0: nunca por inactividad).
 { lib, writeText, writeShellApplication, runCommand, symlinkJoin, python3, qutebrowser, coreutils, findutils
-, procps, util-linux, libnotify, tema, web ? null }:
+, procps, util-linux, libnotify, tema, web ? null
+, descartar ? { enable = true; minutos = 30; topeMiB = 4096; } }:
 let
   c = tema.colores;
   dominioCorreo = lib.removePrefix "https://" web.correo;
 
   qutebrowserArbol = qutebrowser.overrideAttrs (viejo: {
     patches = (viejo.patches or [ ]) ++ [ ./arbol-de-pestanas.patch ./grupos.patch ./https-por-omision.patch ];
+    # el componente descartar y sus opciones (no es un parche: no hay que rebasarlo)
+    postPatch = (viejo.postPatch or "") + ''
+      cp ${./descartar.py} qutebrowser/components/descartar.py
+      cat ${./descartar.yml} >> qutebrowser/config/configdata.yml
+    '';
   });
 
   # Las mismas cinco que el Firefox de prueba: el calendario del webmail de trabajo no
@@ -230,6 +242,15 @@ let
     # -- Las sesiones: la de las fijadas se guarda y se restaura sola --
     c.auto_save.session = True
     c.session.lazy_restore = False
+
+    # -- Las pestañas que no se usan se descartan solas (descartar.py): las de fondo, a los timeout minutos sin
+    # mirarlas o cuando qutebrowser pasa memory_limit MiB; se recargan al volver. Nunca la visible, las fijadas ni las
+    # que suenan. zD descarta ya todas las de fondo; xd lo prende y lo apaga (y queda en autoconfig.yml) --
+    c.tabs.discard.enabled = ${if descartar.enable then "True" else "False"}
+    c.tabs.discard.timeout = ${toString descartar.minutos}
+    c.tabs.discard.memory_limit = ${toString descartar.topeMiB}
+    config.bind('zD', 'tab-discard')
+    config.bind('xd', 'config-cycle -p tabs.discard.enabled')
 
     # -- El teclado: los binds de omisión (vim); Alt+1 a Alt+5 ya saltan a las fijadas --
     config.bind('xt', 'config-cycle tabs.show always switching')
