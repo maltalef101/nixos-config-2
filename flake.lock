@@ -19,11 +19,11 @@
     "claude-swap": {
       "flake": false,
       "locked": {
-        "lastModified": 1793032089,
-        "narHash": "sha256-5ollAfJdFD2p3eoUexkrcRNoyr/EfN7GyQTka/1soBo=",
+        "lastModified": 1796744968,
+        "narHash": "sha256-cK6m56t7Md/Q8g61VjP1vf8PwmCl1QBcLLq6VgVpEfs=",
         "ref": "refs/heads/main",
-        "rev": "80f07866558c6b6d82112071f6973115132a0288",
-        "revCount": 634,
+        "rev": "968186b92bd5b7d01bdb27bdad757827de9359ea",
+        "revCount": 880,
         "type": "git",
         "url": "file:///home/maltalef/dev/claude-swap"
       },

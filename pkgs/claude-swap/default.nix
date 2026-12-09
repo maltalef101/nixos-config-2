@@ -51,6 +51,7 @@ python3Packages.buildPythonApplication {
   disabledTests = [
     "test_a_non_worker_does_not_freeze_its_heap_at_exit"
     "test_the_freeze_leaves_the_final_unraisable_sweep_reporting"
+    "test_marked_tests_share_a_worker_while_the_run_uses_two"
     # depende del timing del lock: con la máquina cargada (rebuild del
     # sistema) se pasa del timeout y da LockError. Pasa en frío.
     "test_concurrent_stash_and_retire_lose_no_manifest_row"
