@@ -333,18 +333,18 @@
       },
       "locked": {
         "dir": "nixos",
-        "lastModified": 1795745435,
-        "narHash": "sha256-zWVJvHYiaVXiXMPdq2zfc9sVJmksFr3qCceTrzlkVoQ=",
+        "lastModified": 1797366861,
+        "narHash": "sha256-p9hYpZ+ayZXJFI3OayHQtW5OP8J2k9rdxv4poIaMmmY=",
         "ref": "main",
-        "rev": "789be5500dbe83a018cf04a3b9baed13ee19d093",
-        "revCount": 6805,
+        "rev": "9edfff8781312f6b89fe3579e1e43040262cf646",
+        "revCount": 11968,
         "type": "git",
         "url": "file:///home/maltalef/documents/infra"
       },
       "original": {
         "dir": "nixos",
         "ref": "main",
-        "rev": "789be5500dbe83a018cf04a3b9baed13ee19d093",
+        "rev": "9edfff8781312f6b89fe3579e1e43040262cf646",
         "type": "git",
         "url": "file:///home/maltalef/documents/infra"
       }
