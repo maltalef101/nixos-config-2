@@ -27,7 +27,9 @@ nix build .#checks.x86_64-linux.tema       # the theme and maltalef's desktop on
 nix build .#checks.x86_64-linux.hyprland   # VM test: pirincho's Hyprland, plugin, hyprland.conf, hyprlock
 nix build .#checks.x86_64-linux.qutebrowser  # qutebrowser's urlutils tests on maltalef's patched source
 nix build .#checks.x86_64-linux.qutebrowser-descartar  # VM test: qutebrowser unloading idle tabs (descartar.py)
-nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-toolnix flake check --no-build --keep-going    # evaluation only
+nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-tool
+nix build .#checks.x86_64-linux.perfil-energia  # pirincho's power profile service against tlp-pd on a private bus
+nix flake check --no-build --keep-going    # evaluation only
 ```
 Run the checks one by one. `nix flake check` reports two failures that predate everything else: `c64` (see Hosts)
 and `devShells` (`shell.nix` returns a `mkShell` derivation, not `{ default = …; }`, so `nix develop` doesn't work
@@ -114,8 +116,8 @@ D-Bus policy that nixpkgs' `services.tlp.pd` leaves out) and runs `perfil-energi
 profile (`HoldProfile`): performance on sustained CPU load not counting niced work, balanced when idle, power-saver
 in the lap (`dytc_lapmode`) or with Tctl above 90 °C. Picking a profile by hand (waybar's `power-profiles-daemon`
 module, `powerprofilesctl set`) drops its hold, and the service stays out of the way for 30 minutes. Thresholds are
-module options. Its test, `checks/perfil-energia.nix` (the service against tlp-pd on a private bus), isn't in the
-flake's `checks` yet.
+module options. Its test is `checks.perfil-energia` (`checks/perfil-energia.nix`: the service against tlp-pd on a
+private bus).
 
 ### The `infra` input (private)
 
