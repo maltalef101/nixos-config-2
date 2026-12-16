@@ -21,6 +21,7 @@
 	../common/optional/fprintd.nix
 	../common/optional/impresion.nix
 	../common/optional/keychron.nix
+	../common/optional/appimage.nix
 	./nix-security-box
   ];
 
