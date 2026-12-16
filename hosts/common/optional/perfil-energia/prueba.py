@@ -7,7 +7,7 @@ perfil y se lo devuelve a tlp-pd con SyncProfile, como el de verdad. Elegir a ma
 powerprofilesctl: el Set de ActiveProfile por D-Bus.
 
 python3 prueba.py perfil-energia.py tlp-pd (el script de tlp-pd, con su #! de Python con pygobject); en el entorno,
-DBUS_DAEMON, BUSCTL y GDBUS.
+DBUS_DAEMON, BUSCTL, GDBUS y los dos clientes, POWERPROFILESCTL y TLPCTL.
 """
 
 import atexit
@@ -26,6 +26,16 @@ BUSCTL = os.environ['BUSCTL']
 DESTINO = pe.DESTINO
 # el bus y tlp-pd, que se paran al terminar (si no, quien lee la salida los espera)
 HIJOS: list[subprocess.Popen] = []
+# lo que el servicio manda al journal, que también va a la salida
+AVISOS: list[str] = []
+
+
+def avisar(texto: str) -> None:
+    AVISOS.append(texto)
+    print(texto, flush=True)
+
+
+pe.avisar = avisar
 
 
 @atexit.register
@@ -197,10 +207,37 @@ def comprobar(nombre: str, cierto: bool, detalle: object = '') -> None:
         raise SystemExit(1)
 
 
+def clientes() -> None:
+    """powerprofilesctl (sólo el cliente, sin su daemon) y tlpctl de tlp-pd hablan con tlp-pd."""
+    for nombre in ('POWERPROFILESCTL', 'TLPCTL'):
+        cliente = os.environ[nombre]
+        get = subprocess.run([cliente, 'get'], capture_output=True, text=True, check=False)
+        lista = subprocess.run([cliente, 'list'], capture_output=True, text=True, check=False)
+        comprobar(f'{os.path.basename(cliente)} get y list hablan con tlp-pd',
+                  get.returncode == 0 and get.stdout.strip() == activo() and lista.returncode == 0
+                  and all(p in lista.stdout for p in ('performance', 'balanced', 'power-saver')),
+                  get.stdout + get.stderr + lista.stdout + lista.stderr)
+
+
 def main() -> None:
     arrancar_bus()
     arrancar_tlppd()
+    clientes()
     m = Mundo()
+
+    # Al arrancar dice qué sensores mira, y uno que no está o no se mira no cuenta
+    lineas = pe.sensores(m.args, pe.lector_temperatura(m.args.hwmon, 'temp1_input'), pe.lector_regazo(m.regazo))
+    comprobar('al arrancar, los sensores que mira', lineas == [f'Tctl: 60 °C ({TMP}/k10temp/hwmon*/temp1_input)',
+                                                               f'el regazo: {m.regazo} (no)'], lineas)
+    sin = pe.argumentos(['--regazo', ''])
+    lineas = pe.sensores(sin, pe.lector_temperatura(None, 'temp1_input'), pe.lector_regazo(sin.regazo))
+    comprobar('sin sensor de Tctl ni del regazo: lo dice, y no los mira',
+              lineas == ['Tctl: sin sensor (sensores.temperaturaCpu), no miro la temperatura',
+                         'el regazo: no se detecta en este modelo, no lo miro'] and pe.lector_regazo('')() is None,
+              lineas)
+    lineas = pe.sensores(pe.argumentos(['--regazo', f'{TMP}/no-esta']), lambda: None, pe.lector_regazo(f'{TMP}/no-esta'))
+    comprobar('con el archivo del regazo ausente, lo dice', lineas[1] == f'el regazo: no está {TMP}/no-esta, no lo miro',
+              lineas)
 
     # La carga: el trabajo con nice no cuenta; el propio, sí
     m.pasar(4)
@@ -275,6 +312,27 @@ def main() -> None:
               and m.selector.galleta is None and m.perfil() == 'performance')
     m.pasar(31 * 60, propia=3, paso=10)
     comprobar('y vuelve a los 30 min: balanced', m.perfil() == 'balanced' and m.selector.galleta is not None)
+
+    # A mano otra vez dentro del plazo (el botón de waybar pasa los perfiles de a uno): cada cambio se anota y el plazo
+    # empieza de nuevo. El primero, con powerprofilesctl.
+    AVISOS.clear()
+    subprocess.run([os.environ['POWERPROFILESCTL'], 'set', 'performance'], check=True)
+    esperar(lambda: activo() == 'performance', 'powerprofilesctl set no llegó a tlp-pd')
+    m.anotar()
+    t0 = m.t
+    m.pasar(10 * 60, propia=3, paso=10)
+    a_mano('power-saver')
+    esperar(lambda: activo() == 'power-saver', 'tlp-pd no aplicó lo elegido a mano')
+    m.anotar()
+    m.pasar(29 * 60, propia=3, paso=10)
+    comprobar('otro perfil a mano a los 10 min: se anota y el plazo vuelve a empezar',
+              m.perfil() == 'power-saver' and m.selector.galleta is None
+              and AVISOS == ['performance a mano: no toco nada por 30 min',
+                             'power-saver a mano: no toco nada por 30 min'], AVISOS)
+    m.pasar(70, propia=3, paso=10)
+    cambios = m.desde(t0)
+    comprobar('y a los 30 min del último, balanced', cambios[-1][1] == 'balanced'
+              and 40 * 60 <= cambios[-1][0] <= 40 * 60 + 10, cambios)
 
     # Un `tlp <perfil>` de afuera (tlp start al reiniciar tlp, o a mano por root): a los 30 s, otra vez lo pedido
     subprocess.run(['tlp', 'performance'], check=True)

@@ -19,7 +19,7 @@ let
     "--temperatura-alta" cfg.temperatura.alta
     "--temperatura-baja" cfg.temperatura.baja
     "--temperatura-segundos" cfg.temperatura.segundos
-    "--regazo" cfg.regazo.archivo
+    "--regazo" (if cfg.regazo.archivo == null then "" else cfg.regazo.archivo)
     "--regazo-salida" cfg.regazo.salidaSegundos
     "--a-mano" cfg.aManoMinutos
     "--estado" "/run/perfil-energia/pedido"
@@ -47,13 +47,26 @@ in {
     };
     regazo = {
       archivo = mkOption {
-        type = types.str;
+        type = types.nullOr types.str;
         default = "/sys/devices/platform/thinkpad_acpi/dytc_lapmode";
-        description = "El archivo que da 1 en el regazo (lo calcula el firmware del ThinkPad); si no está, no cuenta.";
+        description = ''
+          El archivo que da 1 en el regazo (lo calcula el firmware del ThinkPad); si no está, no cuenta. null en un
+          modelo donde está pero el firmware nunca lo pone en 1: el servicio dice al arrancar que no mira el regazo.
+        '';
       };
       salidaSegundos = numero "Cuántos segundos fuera del regazo para dejar power-saver (entra al instante)." 30;
     };
     aManoMinutos = numero "Cuántos minutos manda un perfil elegido a mano (waybar, powerprofilesctl set)." 30;
+    powerprofilesctl = mkOption {
+      type = types.package;
+      # sólo el cliente: el paquete entero traería el daemon, su unidad y sus acciones de polkit, las mismas de tlp-pd
+      default = pkgs.runCommand "powerprofilesctl-${pkgs.power-profiles-daemon.version}" { } ''
+        mkdir -p $out/bin
+        ln -s ${pkgs.power-profiles-daemon}/bin/powerprofilesctl $out/bin/
+      '';
+      defaultText = lib.literalExpression "powerprofilesctl de pkgs.power-profiles-daemon, sin el daemon";
+      description = "El cliente powerprofilesctl, que habla con tlp-pd (tlp-pd trae también el suyo, tlpctl).";
+    };
   };
 
   config = mkIf cfg.enable {
@@ -71,6 +84,10 @@ in {
     # (share/dbus-1/system.d, que deja a root tomar el nombre y a todos hablarle): el bus del sistema sólo lee la de
     # services.dbus.packages.
     services.dbus.packages = [ config.services.tlp.pd.package ];
+
+    # tlpctl ya viene con tlp-pd (lo instala el módulo de tlp); powerprofilesctl, el de siempre, habla con la misma
+    # interfaz. services.power-profiles-daemon queda apagado: su daemon no puede convivir con tlp-pd.
+    environment.systemPackages = [ cfg.powerprofilesctl ];
 
     # tlp-pd deja pedir (HoldProfile) y soltar perfiles sólo a una sesión activa; el servicio no la tiene.
     security.polkit.enable = true;
