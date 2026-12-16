@@ -21,11 +21,19 @@
 				mm = "${config.xdg.userDirs.music}";
 			};
 
+			# Cada orden va al archivo al darla (INC_APPEND_HISTORY), con su hora: una terminal nueva ve lo último de
+			# todas, y lo de una terminal que muere sin salir no se pierde. Sin append ni inc, cada shell reescribía
+			# el archivo entero con lo suyo al salir, y la última en cerrarse pisaba lo de las demás. Sin share: la
+			# flecha arriba de una terminal abierta sigue siendo la suya.
 			history = {
 				path = "${config.xdg.dataHome}/zsh/history";
 				share = false;
-				save = 10000;
+				append = true;
+				extended = true;
+				size = 100000;
+				save = 100000;
 			};
+			setOptions = [ "INC_APPEND_HISTORY" ];
 
 			shellAliases = rec {
 				ls = "eza --group-directories-first";
