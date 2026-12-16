@@ -114,10 +114,13 @@ balanced, `*_ON_SAV` power-saver, plugged in or not; set in `hosts/pirincho/defa
 module (`hosts/common/optional/perfil-energia/`). It turns on tlp-pd (power-profiles-daemon's D-Bus API, adding the
 D-Bus policy that nixpkgs' `services.tlp.pd` leaves out) and runs `perfil-energia.py`, which asks tlp-pd for a
 profile (`HoldProfile`): performance on sustained CPU load not counting niced work, balanced when idle, power-saver
-in the lap (`dytc_lapmode`) or with Tctl above 90 °C. Picking a profile by hand (waybar's `power-profiles-daemon`
-module, `powerprofilesctl set`) drops its hold, and the service stays out of the way for 30 minutes. Thresholds are
-module options. Its test is `checks.perfil-energia` (`checks/perfil-energia.nix`: the service against tlp-pd on a
-private bus).
+in the lap (`dytc_lapmode`) or with Tctl above 90 °C. pirincho doesn't read the lap (`regazo.archivo = null`): on
+this model `dytc_lapmode` exists but reads 0 on the lap too. Picking a profile by hand (waybar's
+`power-profiles-daemon` module, `powerprofilesctl set`) drops its hold, and the service stays out of the way for 30
+minutes, counted again from each later manual change. The clients are `powerprofilesctl` (only the client, without
+its daemon, which can't run next to tlp-pd) and tlp-pd's `tlpctl`. At start, the service logs which sensors it
+reads. Thresholds are module options. Its test is `checks.perfil-energia` (`checks/perfil-energia.nix`: the service
+and both clients against tlp-pd on a private bus).
 
 ### The `infra` input (private)
 

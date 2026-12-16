@@ -136,9 +136,14 @@
   };
 
   # El perfil de tlp según el uso (hosts/common/optional/perfil-energia): performance con carga propia sostenida,
-  # balanced en reposo, power-saver en el regazo o con Tctl arriba de 90 °C; un perfil elegido a mano (en la waybar)
-  # manda 30 minutos. Con los valores de fábrica del módulo.
-  perfilEnergia.enable = true;
+  # balanced en reposo, power-saver con Tctl arriba de 90 °C; un perfil elegido a mano (en la waybar) manda 30 minutos.
+  # Con los valores de fábrica del módulo, salvo el regazo: en esta T14 AMD dytc_lapmode existe (thinkpad_acpi lo
+  # crea con sólo que el firmware responda DYTC, sin mirar si hay sensor) pero da 0 también en el regazo, y no hay
+  # informes de que dé 1 en ninguna ThinkPad AMD. El servicio no lo mira, y lo dice al arrancar.
+  perfilEnergia = {
+    enable = true;
+    regazo.archivo = null;
+  };
 
   services.logind.settings.Login = {
 	  HandleLidSwitchExternalPower = "ignore";
