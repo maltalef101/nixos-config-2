@@ -13,7 +13,6 @@
 	../common/optional/brightness.nix
 	../common/optional/gamemode.nix
 	../common/optional/gdm.nix
-	../common/optional/thermald.nix
     ../common/optional/bluetooth.nix
     ../common/optional/networkmanager.nix
     ../common/optional/pipewire.nix
@@ -101,15 +100,19 @@
 		STOP_CHARGE_THRESH_BAT0 = 95;
 		TPSMAPI_ENABLE = 1;
 
-		CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
+		# Enchufada, nada de «performance»: con amd-pstate-epp el governor performance pone la frecuencia mínima
+		# igual a la máxima, y el perfil performance del ThinkPad sube los límites de potencia y temperatura; ociosa
+		# andaba a 85-95 °C con el ventilador al máximo. powersave es el governor dinámico de amd-pstate-epp (el
+		# boost sigue), y la EPP balance_performance sube rápido cuando hay carga.
+		CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
 		CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
 		CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
 
-		PLATFORM_PROFILE_ON_AC = "performance";
+		PLATFORM_PROFILE_ON_AC = "balanced";
 		PLATFORM_PROFILE_ON_BAT = "balanced";
 		PLATFORM_PROFILE_ON_SAV = "low-power";
 
-		CPU_SCALING_GOVERNOR_ON_AC = "performance";
+		CPU_SCALING_GOVERNOR_ON_AC = "powersave";
 		CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
 		CPU_SCALING_GOVERNOR_ON_SAV = "powersave";
 
