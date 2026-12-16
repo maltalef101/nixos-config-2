@@ -8,6 +8,10 @@
 #   Las aplicaciones, las de antes del tema: Gruvbox (variante teal, la del acento verde) que carga en GTK3 sin quejas
 #   y GTK4 importándolo, Papirus-Dark con las carpetas verdes (también las de maltalef en pirincho; las de mw, azules),
 #   capitaine-cursors, acento green en dconf, la paleta Qt con el acento.
+#   La paleta de gruvbox con sus nombres (la oscura de morhetz entera, copiada abajo) en el archivo de paleta
+#   ~/.config/chaska/tema.toml (`[paleta]`, «#rrggbb»); una paleta sin ella no lo escribe.
+# - ch de maltalef en pirincho: el archivo de paleta, y su configuración (~/.config/chaska-chat/config.toml) en el tema
+#   gruvbox-dark-hard.
 # - nvim de maltalef y de mw en pirincho: gruvbox.nvim tal cual, sin errores, con el contraste hard y sin fondo (el de
 #   la terminal).
 # - Una paleta de otro módulo (`tema.paletas.prueba`, con sus fuentes y su fondo, como las que suma el input infra):
@@ -59,6 +63,8 @@ let
           };
           fondo = wallpaper;
         };
+        # Una paleta que no es un gruvbox (sin `gruvbox`), como chaska-noche: sin archivo de paleta
+        tema.paletas.sin-gruvbox = removeAttrs config.tema.paletas.gruvbox-verde [ "gruvbox" ] // { fondo = wallpaper; };
       })
     ];
   }).config;
@@ -71,6 +77,9 @@ let
   # La paleta de otro módulo
   cp = conTema { paleta = "prueba"; };
   temaP = cp.tema;
+
+  # Una paleta sin la de gruvbox
+  cs = conTema { paleta = "sin-gruvbox"; };
 
   # Los homes de pirincho: maltalef con el tema (gruvbox-verde), mw sin
   pirincho = outputs.nixosConfigurations.pirincho.config.home-manager.users;
@@ -97,12 +106,28 @@ let
       Color8 = "928374"; Color9 = "fb4934"; Color10 = "b8bb26"; Color11 = "fabd2f";
       Color12 = "83a598"; Color13 = "d3869b"; Color14 = "8ec07c"; Color15 = "fbf1c7";
     };
+    # morhetz/gruvbox, la parte oscura entera: la paleta original que ch trae incluida, con los mismos nombres
+    gruvbox = {
+      bg0_h = "1d2021"; bg0 = "282828"; bg0_s = "32302f"; bg1 = "3c3836"; bg2 = "504945"; bg3 = "665c54";
+      bg4 = "7c6f64"; fg0 = "fbf1c7"; fg1 = "ebdbb2"; fg2 = "d5c4a1"; fg3 = "bdae93"; fg4 = "a89984";
+      gray = "928374"; red = "cc241d"; green = "98971a"; yellow = "d79921"; blue = "458588"; purple = "b16286";
+      aqua = "689d6a"; orange = "d65d0e"; bright_red = "fb4934"; bright_green = "b8bb26"; bright_yellow = "fabd2f";
+      bright_blue = "83a598"; bright_purple = "d3869b"; bright_aqua = "8ec07c"; bright_orange = "fe8019";
+    };
   };
+
+  # El archivo de paleta (~/.config/chaska/tema.toml) de un home, leído como TOML: la tabla [paleta] con «#rrggbb»
+  archivoPaleta = home: builtins.fromTOML home.xdg.configFile."chaska/tema.toml".text;
+  paletaEsperada = { paleta = lib.mapAttrs (_: c: "#${c}") esperadoG.gruvbox; };
   erroresGruvbox =
     lib.optional (temaG.esquema != inputs.nix-colors.colorSchemes.gruvbox-dark-hard) "el esquema no es gruvbox-dark-hard de nix-colors"
     ++ lib.optional (cg.colorScheme.slug != "gruvbox-dark-hard") "colorScheme es ${cg.colorScheme.slug}, no gruvbox-dark-hard"
     ++ distintos "colores" esperadoG.colores temaG.colores
     ++ distintos "terminal" esperadoG.terminal temaG.terminal
+    ++ distintos "gruvbox" esperadoG.gruvbox temaG.gruvbox
+    ++ lib.optional (!(cg.xdg.configFile ? "chaska/tema.toml")) "no escribe el archivo de paleta (~/.config/chaska/tema.toml)"
+    ++ lib.optional ((cg.xdg.configFile ? "chaska/tema.toml") && archivoPaleta cg != paletaEsperada)
+      "el archivo de paleta no es [paleta] con los colores de gruvbox en «#rrggbb»: ${builtins.toJSON (archivoPaleta cg)}"
     ++ lib.optional (temaG.paleta != "gruvbox-verde") "la paleta por omisión es ${temaG.paleta}, no gruvbox-verde"
     ++ lib.optional (temaG.fuentes.interfaz != "FiraCode Nerd Font") "la fuente de interfaz es ${temaG.fuentes.interfaz}, no FiraCode Nerd Font"
     ++ lib.optional (temaG.fuentes.cifras != "FiraCode Nerd Font") "la fuente de cifras es ${temaG.fuentes.cifras}, no la de interfaz"
@@ -130,7 +155,20 @@ let
     ++ lib.optional (cp.qt.qt6ctSettings.Fonts.general or null != ''"Inter,11"'') "otra paleta: qt6ct no tiene la fuente"
     ++ lib.optional (temaP.fondo.imagen != wallpaper) "otra paleta: el fondo no es el de la paleta"
     ++ lib.optional (cp.qt.platformTheme.name != "qtct") "qt: platformTheme no es qtct"
-    ++ lib.optional (cp.qt.qt5ctSettings != cp.qt.qt6ctSettings) "qt5ct y qt6ct no tienen la misma configuración";
+    ++ lib.optional (cp.qt.qt5ctSettings != cp.qt.qt6ctSettings) "qt5ct y qt6ct no tienen la misma configuración"
+    ++ lib.optional (cs.tema.gruvbox != null) "una paleta sin gruvbox: tema.gruvbox no es null"
+    ++ lib.optional (cs.xdg.configFile ? "chaska/tema.toml") "una paleta sin gruvbox escribe el archivo de paleta";
+
+  # ch de maltalef en pirincho: el archivo de paleta del tema y su configuración en el tema gruvbox-dark-hard
+  chaskaChat = pirincho.maltalef.xdg.configFile."chaska-chat/config.toml" or null;
+  erroresCh =
+    lib.optional (!(pirincho.maltalef.xdg.configFile ? "chaska/tema.toml"))
+      "no está el archivo de paleta (~/.config/chaska/tema.toml)"
+    ++ lib.optional ((pirincho.maltalef.xdg.configFile ? "chaska/tema.toml") && archivoPaleta pirincho.maltalef != paletaEsperada)
+      "el archivo de paleta no tiene los colores de gruvbox"
+    ++ lib.optional (chaskaChat == null) "no está su configuración (~/.config/chaska-chat/config.toml)"
+    ++ lib.optional (chaskaChat != null && ((builtins.fromTOML chaskaChat.text).pantalla.tema or null) != "gruvbox-dark-hard")
+      "su configuración no elige el tema gruvbox-dark-hard ([pantalla] tema)";
 
   # gruvbox-verde: las de antes del tema (Gruvbox en su variante teal, Papirus-Dark, capitaine-cursors), acento verde
   interfazG = cg.dconf.settings."org/gnome/desktop/interface";
@@ -420,6 +458,8 @@ else if erroresAplicacionesGruvbox != [ ] then throw ("tema: las aplicaciones co
   + lib.concatStringsSep "\n- " erroresAplicacionesGruvbox)
 else if erroresOtra != [ ] then throw ("tema: una paleta de otro módulo no quedó como se espera:\n- "
   + lib.concatStringsSep "\n- " erroresOtra)
+else if erroresCh != [ ] then throw ("tema: ch de maltalef en pirincho no quedó como se espera:\n- "
+  + lib.concatStringsSep "\n- " erroresCh)
 else if erroresCentro != [ ] then throw ("tema: el centro de swaync de pirincho no quedó como se espera:\n- "
   + lib.concatStringsSep "\n- " erroresCentro)
 else if erroresFirefox != [ ] then throw ("tema: firefox de pirincho no quedó como se espera:\n- "

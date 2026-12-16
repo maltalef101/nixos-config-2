@@ -164,6 +164,12 @@ default and enabled per host (pirincho): `tema = { enable; paleta; fondo.imagen;
 scheme becomes the user's `colorScheme`, overriding the `mkDefault` gruvbox-dark-hard of `global.nix`; desktop tools
 read `config.tema.colores` and `config.colorScheme.palette`. mw doesn't use the theme.
 
+A palette may also bring `gruvbox`, gruvbox's own dark palette by name (morhetz: `bg0_h`, `fg1`, `bright_red`…;
+gruvbox-verde has it, in its `gruvbox` attrset, which its other colors are taken from). The theme then writes it to
+`~/.config/chaska/tema.toml` (a `[paleta]` table, `name = "#rrggbb"`), the palette file that the terminal apps' own
+`gruvbox-dark-hard` theme reads. maltalef's `home/maltalef/pirincho.nix` sets that theme in ch's config
+(`~/.config/chaska-chat/config.toml`, which ch only reads). `checks.tema` checks both.
+
 ### Secrets
 
 No secrets are managed by this repo. `.sops.yaml`, `hosts/common/sops.nix` and `hosts/common/secrets.yaml` are

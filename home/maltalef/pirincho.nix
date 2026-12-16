@@ -27,6 +27,13 @@
     fondo.imagen = ./features/desktop/hyprland/wallpaper.jpg;
   };
 
+  # ch (la terminal y su ventana) en su tema gruvbox-dark-hard, que lee la paleta de ~/.config/chaska/tema.toml (la
+  # escribe el tema). ch lee este archivo y nunca lo escribe; lo demás queda en lo de fábrica
+  xdg.configFile."chaska-chat/config.toml".text = ''
+    [pantalla]
+    tema = "gruvbox-dark-hard"
+  '';
+
   wayland.windowManager.hyprland = {
 	  settings = {
 			device = [

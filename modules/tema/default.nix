@@ -8,6 +8,9 @@
 # - `tema.colores`: los colores con nombre (fondo, superficie, campo, texto, acento, foco…), los mismos en todas las
 #   paletas, para lo que necesita más que base16; `terminal`, la paleta de la terminal. Todos en hex sin `#`, como
 #   nix-colors.
+# - `tema.gruvbox`: la paleta de gruvbox con sus nombres (bg0_h, fg1, bright_red…), si la paleta es un gruvbox
+#   (gruvbox-verde sí). Con enable, va a `~/.config/chaska/tema.toml`, el archivo de paleta que leen las aplicaciones
+#   de terminal (una tabla `[paleta]` con `nombre = "#rrggbb"`).
 # - Las fuentes: `fuentes.interfaz` la de las herramientas del escritorio (barra, lanzador, notificaciones, bloqueo) y
 #   `fuentes.sistema` la sans del usuario (fontconfig, GTK, Qt); `fuentes.cifras`, la de la hora del bloqueo. Con
 #   gruvbox-verde, las de antes del tema: FiraCode Nerd Font en las herramientas y la sans sin tocar. Una paleta puede
@@ -97,6 +100,8 @@ in
           textoTenue, textoClaro, acento, sobreAcento, secundario, seleccion, enlace, enlaceHover, foco, alerta,
           aviso, ok, error, errorBorde, apagado, bordeInactivo);
         - `terminal`: Background, Foreground, Cursor, Color0..Color15;
+        - `gruvbox` (opcional): la paleta de gruvbox con sus nombres (bg0_h, bg0, fg1, red, bright_red…), en hex sin
+          `#`, para el archivo de paleta;
         - `fuentes`: `interfaz`, y si hace falta `sistema` (null: no toca la sans), `cifras` (la de interfaz) y
           `paquete` (las fuentes que se instalan, o null);
         - `fondo`: la imagen por omisión (null: la pone el usuario);
@@ -131,6 +136,13 @@ in
       La paleta de la terminal (Background, Foreground, Cursor, Color0..Color15): con gruvbox-verde, la gruvbox dark
       de foot antes del tema.
     '' paleta.terminal "tema.paletas.<paleta>.terminal";
+
+    gruvbox = soloLectura ''
+      La paleta de gruvbox con sus nombres (morhetz/gruvbox, la parte oscura: bg0_h, bg0, bg0_s, bg1..bg4, fg0..fg4,
+      gray, red, green, yellow, blue, purple, aqua, orange y sus bright_*), en hex sin `#`; null si la paleta no es un
+      gruvbox. Con el tema, va a `~/.config/chaska/tema.toml` (`[paleta]`, `nombre = "#rrggbb"`), el archivo de paleta
+      del tema `gruvbox-dark-hard` de las aplicaciones de terminal.
+    '' (paleta.gruvbox or null) "tema.paletas.<paleta>.gruvbox or null";
 
     fuentes = {
       paquete = soloLectura "Las fuentes que trae la paleta, que se instalan con el tema (null: ninguna)."
@@ -255,6 +267,12 @@ in
           enable = true;
           defaultFonts.sansSerif = [ cfg.fuentes.sistema ];
         };
+      })
+      # El archivo de paleta de las aplicaciones de terminal, con la paleta de gruvbox de la paleta del tema
+      (mkIf (cfg.gruvbox != null) {
+        xdg.configFile."chaska/tema.toml".text = ''
+          [paleta]
+          ${lib.concatStrings (lib.mapAttrsToList (nombre: color: "${nombre} = \"#${color}\"\n") cfg.gruvbox)}'';
       })
       # Gana sobre un `colorScheme = lib.mkDefault …` general (home/<usuario>/global.nix).
       (optionalAttrs (options ? colorScheme) {
