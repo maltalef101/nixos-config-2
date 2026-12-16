@@ -21,6 +21,7 @@
 	../common/optional/impresion.nix
 	../common/optional/keychron.nix
 	../common/optional/appimage.nix
+	../common/optional/perfil-energia
 	./nix-security-box
   ];
 
@@ -100,27 +101,44 @@
 		STOP_CHARGE_THRESH_BAT0 = 95;
 		TPSMAPI_ENABLE = 1;
 
-		# Enchufada, nada de «performance»: con amd-pstate-epp el governor performance pone la frecuencia mínima
-		# igual a la máxima, y el perfil performance del ThinkPad sube los límites de potencia y temperatura; ociosa
-		# andaba a 85-95 °C con el ventilador al máximo. powersave es el governor dinámico de amd-pstate-epp (el
-		# boost sigue), y la EPP balance_performance sube rápido cuando hay carga.
-		CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
-		CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
-		CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
-
-		PLATFORM_PROFILE_ON_AC = "balanced";
-		PLATFORM_PROFILE_ON_BAT = "balanced";
-		PLATFORM_PROFILE_ON_SAV = "low-power";
-
+		# Los tres perfiles de tlp, que elige perfilEnergia (abajo) por el uso y no por el enchufe: *_ON_AC es
+		# performance, *_ON_BAT balanced y *_ON_SAV power-saver, enchufada o no. El governor, siempre powersave: es el
+		# dinámico de amd-pstate-epp; performance pone la frecuencia mínima igual a la máxima (ociosa andaba a
+		# 85-95 °C con el ventilador al máximo). Lo que varía es la EPP, el perfil de plataforma del ThinkPad (los
+		# límites de potencia) y el boost, que es casi todo lo que rinde lo corto y de un hilo.
 		CPU_SCALING_GOVERNOR_ON_AC = "powersave";
 		CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
 		CPU_SCALING_GOVERNOR_ON_SAV = "powersave";
 
-		CPU_HWP_DYN_BOOST_ON_AC = 1;
-		CPU_HWP_DYN_BOOST_ON_BAT = 0;
-		CPU_HWP_DYN_BOOST_ON_SAV = 0;
+		CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
+		CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
+		CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
+
+		PLATFORM_PROFILE_ON_AC = "performance";
+		PLATFORM_PROFILE_ON_BAT = "balanced";
+		PLATFORM_PROFILE_ON_SAV = "low-power";
+
+		CPU_BOOST_ON_AC = 1;
+		CPU_BOOST_ON_BAT = 1;
+		CPU_BOOST_ON_SAV = 0;
+
+		# Lo demás que tlp cambia por perfil, para que balanced (el de todos los días, ahora también enchufada) y
+		# power-saver no se noten: la pantalla nunca con ABM (baja el brillo y cambia el contraste según la imagen;
+		# lo de fábrica es 1 en balanced y 3 en power-saver), y lo escrito al disco cada 15 s como mucho en todos
+		# (lo de fábrica es 60 en balanced: más para perder si se cuelga). Lo que sí sigue al perfil, como antes a
+		# batería: el ahorro del wifi y el runtime PM de PCI en balanced y power-saver.
+		AMDGPU_ABM_LEVEL_ON_AC = 0;
+		AMDGPU_ABM_LEVEL_ON_BAT = 0;
+		AMDGPU_ABM_LEVEL_ON_SAV = 0;
+		MAX_LOST_WORK_SECS_ON_AC = 15;
+		MAX_LOST_WORK_SECS_ON_BAT = 15;
 	};
   };
+
+  # El perfil de tlp según el uso (hosts/common/optional/perfil-energia): performance con carga propia sostenida,
+  # balanced en reposo, power-saver en el regazo o con Tctl arriba de 90 °C; un perfil elegido a mano (en la waybar)
+  # manda 30 minutos. Con los valores de fábrica del módulo.
+  perfilEnergia.enable = true;
 
   services.logind.settings.Login = {
 	  HandleLidSwitchExternalPower = "ignore";

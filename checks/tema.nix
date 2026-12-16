@@ -25,7 +25,7 @@
 #   config.py del paquete con autoconfig.yml al final y sin autoplay en ningún sitio (con el userscript de los
 #   videos silenciados), el .desktop al envoltorio y el
 #   contraste de sus colores.
-# - La waybar de maltalef en pirincho: sin el módulo de red, con el módulo VPN, el volumen y la batería en la isla del
+# - La waybar de maltalef en pirincho: sin el módulo de red, con el módulo VPN, el volumen, la batería y el perfil de energía en la isla del
 #   estado, los emojis, las métricas sin ancho fijo (cada isla mide lo que su texto) y con el número pegado al
 #   emoji, la temperatura del k10temp (sensores.temperaturaCpu del host), el calendario en el reloj (el año en 4 filas de 3 meses), el reloj cada segundo (también en la barra sin el tema, la de c128), y sólo los workspaces ocupados y el activo.
 # - Qt con cada paleta: una app Qt 6 y una Qt 5 (PyQt, offscreen), con el entorno de la sesión del home, cargan el
@@ -179,7 +179,7 @@ let
   nombreCuerpo = lib.findFirst (n: temaG.colores.${n} == cuerpo) null (lib.attrNames temaG.colores);
 
   # La waybar de maltalef en pirincho (las islas del tema): sin el módulo de red (lo hace el nm-applet de la bandeja),
-  # el estado con el módulo VPN (barra-vpn), el volumen y la batería; íconos
+  # el estado con el módulo VPN (barra-vpn), el volumen, la batería y el perfil de energía (tlp-pd); íconos
   # emojis de Noto Color Emoji; las métricas con el número pegado al emoji y sin ancho fijo (ni relleno en el formato
   # ni min-length: las islas ocupaban mucho); los colores de aviso y alerta de la paleta en
   # @define-color; y los workspaces vacíos que no se ven, escondidos (sólo los ocupados y el activo)
@@ -193,8 +193,8 @@ let
     lib.optional (mainbar ? network || lib.any (g: lib.elem "network" (mainbar.${g}.modules or [ ]))
       (lib.filter (lib.hasPrefix "group/") (lib.attrNames mainbar)))
       "waybar: todavía tiene el módulo network"
-    ++ lib.optional (mainbar."group/estado".modules != [ "custom/vpn" "wireplumber" "battery" ])
-      "waybar: la isla del estado tiene ${toString mainbar."group/estado".modules}, no custom/vpn wireplumber battery"
+    ++ lib.optional (mainbar."group/estado".modules != [ "custom/vpn" "wireplumber" "battery" "power-profiles-daemon" ])
+      "waybar: la isla del estado tiene ${toString mainbar."group/estado".modules}, no custom/vpn wireplumber battery power-profiles-daemon"
     ++ lib.optional (!lib.hasSuffix "/bin/barra-vpn estado" (mainbar."custom/vpn".exec or "")
       || !lib.hasSuffix "/bin/barra-vpn menu" (mainbar."custom/vpn".on-click or ""))
       "waybar: custom/vpn no corre barra-vpn estado y menu"

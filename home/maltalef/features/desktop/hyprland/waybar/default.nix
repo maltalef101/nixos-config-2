@@ -17,6 +17,25 @@ let
 	# hicieron (islas.css da sus contrastes): no se tocan, para que con ella
 	# el CSS siga byte a byte. Con gruvbox-verde, contra la isla (fondoHondo #141617 al 94 %, borde
 	# #3c3836) el texto da ~13:1, el tenue ~8.3:1 y el acento ~5.7:1.
+	# El perfil de energía (performance, balanced, power-saver), si el host publica la interfaz de
+	# power-profiles-daemon: tlp-pd (perfilEnergia, hosts/common/optional/perfil-energia) o el daemon mismo. El clic
+	# pasa al siguiente; con perfilEnergia, lo elegido a mano manda sus aManoMinutos.
+	conPerfil = lib.attrByPath [ "services" "tlp" "pd" "enable" ] false osConfig
+		|| lib.attrByPath [ "services" "power-profiles-daemon" "enable" ] false osConfig;
+	perfilEnergia = lib.attrByPath [ "perfilEnergia" ] { enable = false; } osConfig;
+	perfil = {
+		format = emoji "{icon}";
+		format-icons = {
+			default = "⚖️";
+			performance = "🚀";
+			balanced = "⚖️";
+			power-saver = "🍃";
+		};
+		tooltip-format = "perfil de energía: {profile}\nclic: el siguiente"
+			+ lib.optionalString perfilEnergia.enable
+				" (manda ${toString perfilEnergia.aManoMinutos} min; después lo elige el uso)";
+	};
+
 	colores = if tema.enable then with tema.colores; {
 		background-color = superficie;
 		foreground-color = texto;
@@ -76,7 +95,7 @@ let
 
 		"group/estado" = {
 			orientation = "horizontal";
-			modules = [ "custom/vpn" "wireplumber" "battery" ];
+			modules = [ "custom/vpn" "wireplumber" "battery" ] ++ lib.optional conPerfil "power-profiles-daemon";
 		};
 
 		"group/recursos" = {
@@ -263,9 +282,12 @@ in {
 					"cpu"
 				] ++ conTemperatura ++ [
 					"battery"
+				] ++ lib.optional conPerfil "power-profiles-daemon" ++ [
 					"tray"
 				    "custom/notifications"
 				];
+
+				power-profiles-daemon = perfil;
 
 				"hyprland/workspaces" = {
 					active-only = false;

@@ -27,8 +27,7 @@ nix build .#checks.x86_64-linux.tema       # the theme and maltalef's desktop on
 nix build .#checks.x86_64-linux.hyprland   # VM test: pirincho's Hyprland, plugin, hyprland.conf, hyprlock
 nix build .#checks.x86_64-linux.qutebrowser  # qutebrowser's urlutils tests on maltalef's patched source
 nix build .#checks.x86_64-linux.qutebrowser-descartar  # VM test: qutebrowser unloading idle tabs (descartar.py)
-nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-tool
-nix flake check --no-build --keep-going    # evaluation only
+nix build .#checks.x86_64-linux.llavero    # VM test: maltalef's Secret Service (pass-secret-service), secret-toolnix flake check --no-build --keep-going    # evaluation only
 ```
 Run the checks one by one. `nix flake check` reports two failures that predate everything else: `c64` (see Hosts)
 and `devShells` (`shell.nix` returns a `mkShell` derivation, not `{ default = …; }`, so `nix develop` doesn't work
@@ -92,7 +91,7 @@ Besides `nixosConfigurations`, the flake exports `overlays`, `packages`, `checks
 Each host lives in `hosts/<hostname>/`. Hosts share common modules from `hosts/common/` (locale, mdns, nix, openssh,
 doas, users, and `sensores.nix`: the `sensores.temperaturaCpu` option, the CPU's hwmon sensor that both users'
 waybars read through `osConfig`; without it they show no temperature) and selectively import optional modules from `hosts/common/optional/` (bluetooth, hyprland, pipewire,
-networkmanager, fprintd, gdm, impresion, keychron, etc.).
+networkmanager, fprintd, gdm, impresion, keychron, perfil-energia, etc.).
 
 | Hostname | Machine | State |
 |----------|---------|-------|
@@ -107,6 +106,16 @@ pirincho specifics: `hosts/pirincho/firewall.nix` (firewall on and sshd off; it 
 NetworkManager's shared connections), `nix-security-box/`
 (security tooling package sets), and the work profile from `infra` (`hosts/pirincho/default.nix` imports it and sets
 its options).
+
+pirincho's power profile follows use, not the charger: tlp's three profiles (`*_ON_AC` is performance, `*_ON_BAT`
+balanced, `*_ON_SAV` power-saver, plugged in or not; set in `hosts/pirincho/default.nix`) and the `perfilEnergia`
+module (`hosts/common/optional/perfil-energia/`). It turns on tlp-pd (power-profiles-daemon's D-Bus API, adding the
+D-Bus policy that nixpkgs' `services.tlp.pd` leaves out) and runs `perfil-energia.py`, which asks tlp-pd for a
+profile (`HoldProfile`): performance on sustained CPU load not counting niced work, balanced when idle, power-saver
+in the lap (`dytc_lapmode`) or with Tctl above 90 °C. Picking a profile by hand (waybar's `power-profiles-daemon`
+module, `powerprofilesctl set`) drops its hold, and the service stays out of the way for 30 minutes. Thresholds are
+module options. Its test, `checks/perfil-energia.nix` (the service against tlp-pd on a private bus), isn't in the
+flake's `checks` yet.
 
 ### The `infra` input (private)
 
